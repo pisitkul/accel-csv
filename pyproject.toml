@@ -1,0 +1,18 @@
+[project]
+name = "accel-csv"
+version = "0.1.0"
+description = "Convert stock-transfer PDFs (ใบโอนสินค้า) into a SKU x Serial CSV matrix for automation"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

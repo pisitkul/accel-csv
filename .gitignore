@@ -1,0 +1,11 @@
+gui_config.json
+__pycache__/
+*.pyc
+.pytest_cache/
+reports/
+tests/fixtures/*.pdf
+accel_*.csv
+.coverage
+.ruff_cache/
+.venv/
+venv/
