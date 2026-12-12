@@ -34,21 +34,24 @@ python app.py --input file1.pdf file2.pdf --xlsx --long
 - `--long` สร้างลิสต์ยาว 2 คอลัมน์ `SKU,SN` เพิ่ม
 
 ## เทส
-ชุดข้อมูลอ้างอิง (PDF จริง 24 ไฟล์) อยู่ใน `tests/fixtures/` แล้ว — เทสต์ไม่ต้องพึ่งโฟลเดอร์
-Downloads ของเครื่อง
+ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
+(`tests/fixtures/*.pdf`) โฟลเดอร์ `tests/fixtures/` ใน repo มีแค่ README
 
-**หมายเหตุความเป็นส่วนตัว:** ไฟล์ PDF ใบโอนเป็นเอกสารของบริษัท จึงถูก gitignore
-(ไม่ถูก commit ขึ้น repo) เทสต์ที่ต้องใช้ PDF จริง (golden 22/43, baseline, 190/1487,
-CLI/GUI e2e) จะ **skip อัตโนมัติ** เมื่อไม่มีไฟล์ PDF อยู่ใน `tests/fixtures/`
-(บน GitHub CI เห็นเป็น skipped ไม่ใช่ fail) ส่วนเทสต์อื่น (~58 เทสต์) ที่ไม่ได้อ่าน PDF
-จริงจะรันเสมอทุกเครื่อง
+ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, CLI/GUI
+end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
+**ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~64 เทสต์) ที่ไม่ได้อ่าน PDF
+จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
+
+วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
+ดูที่ [`tests/fixtures/README.md`](tests/fixtures/README.md)
 
 ```
 python -m pytest -q
 ```
-- golden `TRB018326080800044-Tranfer.pdf` => 22 products / 43 serials
-- ทุกไฟล์ baseline รายไฟล์ (products, serials) parametrized ใน `test_integration.py`
-- merge ทั้งชุด => 190 products / 1487 serials
+- ไม่มี PDF: ~64 passed / 31 skipped — มี PDF ครบ: ~95 passed
+  (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
+- ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
 - เทสต์ CLI end-to-end, unit (layout คำสังเคราะห์), fuzz, writer/gui/model
 - GUI (`tests/test_gui.py`) ทดสอบแบบ widget จริง headless (window ถูกซ่อน):
   เปิด App จริง, เลือก/ลบไฟล์, ยืนยันการทับไฟล์, รัน generate() จนจบผ่าน mainloop() จริง
@@ -92,7 +95,8 @@ python -m pytest --junitxml=reports\junit.xml --cov=parser --cov=model --cov-rep
 - `model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx / long list
 - `app.py` — CLI
 - `gui.py` — Desktop GUI (tkinter)
-- `tests/` — unit, property/fuzz, integration พร้อมชุดข้อมูลจริงใน `tests/fixtures/`
+- `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`
+  — วิธีเตรียมดู [`tests/fixtures/README.md`](tests/fixtures/README.md))
 - `scripts/run_tests.bat` — lint + compileall + pytest พร้อม gen รายงาน
 - `.github/workflows/tests.yml` — CI: รัน test gate อัตโนมัติเมื่อ push/PR
 
