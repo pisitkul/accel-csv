@@ -74,6 +74,7 @@ class App:
         outrow.pack(fill=tk.X, pady=(4, 0))
         default_out = cfg.get("output") or default_output_path(get_downloads_dir())
         self.out_var = tk.StringVar(value=default_out)
+        self.out_var.trace_add("write", self._on_output_path_changed)
         tk.Entry(outrow, textvariable=self.out_var).pack(side=tk.LEFT, fill=tk.X, expand=True)
         tk.Button(outrow, text="...", command=self.pick_output, width=3).pack(side=tk.LEFT, padx=4)
 
@@ -96,7 +97,7 @@ class App:
         tk.Label(root, text="รายงาน:").pack(anchor="w", padx=10)
         self.log = tk.Text(root, height=10, wrap="none")
         self.log.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 6))
-        self.open_btn = tk.Button(root, text="เปิดโฟลเดอร์ผลลัพธ์", command=self.open_output_dir, state=tk.DISABLED)
+        self.open_btn = tk.Button(root, text="เปิดโฟลเดอร์ผลลัพธ์", command=self.open_output_dir)
         self.open_btn.pack(pady=(0, 8))
 
         self._refresh_list()
@@ -161,7 +162,6 @@ class App:
 
         self.busy = True
         self.go_btn.config(state=tk.DISABLED)
-        self.open_btn.config(state=tk.DISABLED)
         self.progress.config(value=0, maximum=len(self.pdf_paths))
         self.log.delete("1.0", tk.END)
         self.status.config(text="กำลังประมวลผล...")
@@ -221,17 +221,34 @@ class App:
         self.go_btn.config(state=tk.NORMAL)
         self.progress.config(value=0)
         self.status.config(text="สำเร็จ", fg="green")
-        self.open_btn.config(state=tk.NORMAL)
         self._last_output = out
         self.log.insert(tk.END, "\n".join(lines) + "\n")
 
     def open_output_dir(self):
-        path = getattr(self, "_last_output", None) or os.getcwd()
-        folder = os.path.dirname(os.path.abspath(path))
+        folder = self._output_folder()
+        if not os.path.isdir(folder):
+            messagebox.showwarning("ไม่พบโฟลเดอร์", "ไม่พบโฟลเดอร์นี้:\n{}".format(folder))
+            return
         try:
             os.startfile(folder)  # Windows only
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - show the OS error instead of swallowing it
+            messagebox.showwarning("เปิดโฟลเดอร์ไม่ได้", "{}\n{}".format(folder, exc))
+
+    def _output_folder(self):
+        """Folder to open: the last written output, else the path box, else Downloads."""
+        path = getattr(self, "_last_output", None) or self.out_var.get().strip()
+        if not path:
+            path = default_output_path(get_downloads_dir())
+        return os.path.dirname(os.path.abspath(path))
+
+    def _on_output_path_changed(self, *_args):
+        """Forget the last output once the path box points somewhere else."""
+        last = getattr(self, "_last_output", None)
+        if not last:
+            return
+        current = self.out_var.get().strip()
+        if not current or os.path.normcase(os.path.abspath(current)) != os.path.normcase(os.path.abspath(last)):
+            self._last_output = None
 
 
 def main():

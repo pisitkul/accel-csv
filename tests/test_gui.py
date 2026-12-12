@@ -176,17 +176,84 @@ def test_done_with_error_updates_state(app):
     root.update()
     assert instance.status.cget("text") == "เกิดข้อผิดพลาด"
     assert str(instance.go_btn.cget("state")) == "normal"
+    assert str(instance.open_btn.cget("state")) == "normal"
     assert "boom" in instance.log.get("1.0", "end")
 
 
-def test_open_output_dir_uses_last_output(app, monkeypatch):
+def test_open_output_dir_uses_last_output(tmp_path, app, monkeypatch):
     root, instance = app
-    folder = os.path.join(os.getcwd(), "sub")
-    instance._last_output = os.path.join(folder, "out.csv")
+    folder = tmp_path / "sub"
+    folder.mkdir()
+    instance._last_output = str(folder / "out.csv")
     calls = []
     monkeypatch.setattr(gui.os, "startfile", lambda p: calls.append(p))
     instance.open_output_dir()
-    assert calls == [os.path.dirname(os.path.abspath(instance._last_output))]
+    assert calls == [str(folder)]
+
+
+def test_open_output_dir_uses_output_entry_before_any_run(tmp_path, app, monkeypatch):
+    """Regression: the button used to fall back to the project cwd."""
+    root, instance = app
+    folder = tmp_path / "chosen"
+    folder.mkdir()
+    instance.out_var.set(str(folder / "out.csv"))
+    calls = []
+    monkeypatch.setattr(gui.os, "startfile", lambda p: calls.append(p))
+    instance.open_output_dir()
+    assert calls == [str(folder)]
+
+
+def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
+    root, instance = app
+    downloads = tmp_path / "dl"
+    downloads.mkdir()
+    monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(downloads))
+    instance.out_var.set("")
+    calls = []
+    monkeypatch.setattr(gui.os, "startfile", lambda p: calls.append(p))
+    instance.open_output_dir()
+    assert calls == [str(downloads)]
+    assert calls != [os.getcwd()]
+
+
+def test_open_output_dir_warns_when_folder_missing(tmp_path, app, monkeypatch):
+    root, instance = app
+    instance.out_var.set(str(tmp_path / "nope" / "out.csv"))
+    warnings = []
+    started = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: warnings.append(a))
+    monkeypatch.setattr(gui.os, "startfile", lambda p: started.append(p))
+    instance.open_output_dir()
+    assert warnings, "missing folder should be reported to the user"
+    assert started == []
+
+
+def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
+    root, instance = app
+    folder = tmp_path / "out"
+    folder.mkdir()
+    instance.out_var.set(str(folder / "out.csv"))
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: warnings.append(a))
+
+    def boom(_path):
+        raise OSError("no handler")
+
+    monkeypatch.setattr(gui.os, "startfile", boom)
+    instance.open_output_dir()
+    assert warnings, "open failure must not be swallowed"
+
+
+def test_open_button_enabled_at_startup(app):
+    root, instance = app
+    assert str(instance.open_btn.cget("state")) == "normal"
+
+
+def test_editing_output_path_clears_stale_last_output(tmp_path, app):
+    root, instance = app
+    instance._last_output = str(tmp_path / "old" / "old.csv")
+    instance.out_var.set(str(tmp_path / "new" / "new.csv"))
+    assert getattr(instance, "_last_output", None) is None
 
 
 def test_main_starts_without_error(tmp_path, monkeypatch, tk_root):
