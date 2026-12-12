@@ -52,19 +52,26 @@ python -m pytest -q
 - If `tests/fixtures/TRB*.pdf` are absent, PDF-dependent tests skip — record the passed/skipped counts, never claim they ran.
 - Fix failures caused by your change. If a failure is pre-existing/unrelated, report it and continue only when it does not block verification.
 
-## 5. Review before the PR
+## 5. Review until it passes (max 2 rounds)
+
+Do not stop while a must-have finding is open — the run is only done when review passes.
 
 1. Self-review `git diff development...HEAD`: correctness, edge cases, tests, docs, accidental files.
-2. Spawn the `reviewer` subagent with: the issue number, `git diff development...HEAD`, and the gate output. Ask for findings split into **must-have** and **nit**, and tell it not to edit files.
-3. Apply must-haves, re-run the gates.
-4. Apply nits only when trivial; otherwise leave them for a follow-up issue.
+2. **Round 1** — spawn the `reviewer` subagent with the issue number, `git diff development...HEAD`, and the gate output. Ask for findings split into **must-have** and **nit**, and tell it not to edit files.
+3. Fix every must-have, plus any trivial nit. Re-run the gates.
+4. **Round 2** — send the reviewer only the new diff (`git diff <previous-head>...HEAD`) and ask whether each must-have is resolved.
+5. If a must-have is still open after round 2, stop: report the finding and ask the owner to decide. Do not open the PR.
+6. Nits you choose not to fix now: do not open a GitHub issue on your own — record them in the PR under `## Follow-ups (to decide at merge)` with a one-line reason each.
+
+Success condition: reviewer reports **no must-have**, gates pass, and every remaining nit is either fixed or listed as a follow-up.
 
 ## 6. Commit and open the PR
 
 1. Commit with Conventional Commits in English, e.g. `fix: keep serials that continue on the next page`. Use `git commit -F <file>` if the shell mangles quotes.
 2. `git push -u origin HEAD`.
-3. Open the PR against `development` using `.github/PULL_REQUEST_TEMPLATE.md` as the structure. Body must include: `Closes #$ARGUMENTS`, what/why, verification output (commands + passed/skipped), notes on skipped fixture tests, and risks/rollback.
-4. Print the PR URL.
+3. Open the PR against `development` using `.github/PULL_REQUEST_TEMPLATE.md` as the structure. Body must include: `Closes #$ARGUMENTS`, what/why, verification output (commands + passed/skipped), notes on skipped fixture tests, risks/rollback, and either `## Follow-ups (to decide at merge)` with the deferred items or `None`.
+4. Add the review verdict to the body: rounds used and confirmation that no must-have is open.
+5. Print the PR URL.
 
 ## 7. Stop and report
 
@@ -73,7 +80,7 @@ Report, in this order:
 - issue → branch → PR URL
 - one-line summary of the change
 - gate results (passed/skipped, formatting, lint)
-- reviewer findings and what you did with each
+- review verdict: rounds used, must-have = none, and the follow-ups left in the PR
 - anything the owner must decide or do (including "ready for your merge")
 
-Do **not** merge, do not mark ready/approve, do not delete the branch. Wait for the owner.
+Do **not** merge, do not mark ready/approve, do not delete the branch. Merge-time decisions (including follow-ups) are the owner's — wait for the order.
