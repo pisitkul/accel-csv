@@ -76,6 +76,17 @@ python -m compileall -q parser.py model.py app.py gui.py tests
 python -m pytest --junitxml=reports\junit.xml --cov=parser --cov=model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
 
+ถ้าเครื่องเขียน temp ปกติไม่ได้ (เช่น sandbox ที่ `Temp\pytest-of-<user>` ถูกปฏิเสธสิทธิ์)
+ให้ส่งโฟลเดอร์ที่เขียนได้เป็น argument — สคริปต์จะเติม `--basetemp` ให้ pytest:
+```
+scripts\run_tests.bat "C:\Temp\pytest base"
+```
+หรือตั้ง `set "PYTEST_BASETEMP=C:\Temp\pytest base"` แล้วรัน `scripts\run_tests.bat`
+ถ้าใส่ทั้งคู่ argument ชนะ env var; ไม่ใส่ทั้งสองอย่าง = ใช้ temp default ของ OS (พฤติกรรมเดิม)
+
+path มีช่องว่างให้ใส่ quote เสมอ สคริปต์ตัด backslash ท้ายให้เองและแปลงเป็น absolute path
+โฟลเดอร์ basetemp ควรเป็นที่ว่างสำหรับงานชั่วคราว — pytest จะล้างและสร้างใหม่ทุกครั้งที่รัน
+
 ต้องการ install dev dependencies: `pip install -r requirements-dev.txt` (ruff, pytest-cov, pytest-html)
 
 ## หมายเหตุ
