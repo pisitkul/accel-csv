@@ -1,0 +1,6 @@
+{
+  // Project-level OpenCode V2 config — overrides global (~/.config/opencode).
+  // Skills in .opencode/skills/ are auto-discovered; no "skills" entry needed.
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["CONTRIBUTING.md", "tests/fixtures/README.md"]
+}
