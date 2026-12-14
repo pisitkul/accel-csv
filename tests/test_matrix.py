@@ -1,8 +1,8 @@
 import os
 from datetime import datetime
 
-import model
-from model import (
+import accel_csv.model as model
+from accel_csv.model import (
     build_matrix,
     collect_pdfs,
     default_output_path,

@@ -40,11 +40,11 @@ call python -m ruff check . || goto :fail
 echo == ruff format --check ==
 call python -m ruff format --check . || goto :fail
 echo == compileall ==
-call python -m compileall -q parser.py model.py app.py gui.py tests || goto :fail
+call python -m compileall -q src tests || goto :fail
 echo == pytest ==
 if defined BASETEMP echo pytest basetemp: "%BASETEMP%"
 if not exist reports mkdir reports
-call python -m pytest -q %PYTEST_BASE_ARG% --junitxml=reports\junit.xml --cov=parser --cov=model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html || goto :fail
+call python -m pytest -q %PYTEST_BASE_ARG% --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html || goto :fail
 echo.
 echo ALL GOOD - see reports\test_report.html and reports\coverage_html
 exit /b 0

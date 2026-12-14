@@ -4,7 +4,7 @@ import os
 import pytest
 from conftest import FIXTURES_PRESENT
 
-from model import build_matrix, merge, parse_many
+from accel_csv.model import build_matrix, merge, parse_many
 
 pytestmark = pytest.mark.skipif(not FIXTURES_PRESENT, reason="PDF fixtures (TRB*.pdf) are kept local only")
 

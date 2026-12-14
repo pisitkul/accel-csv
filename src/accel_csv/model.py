@@ -4,7 +4,8 @@ import csv
 import os
 from collections import OrderedDict
 from datetime import datetime
-from parser import parse_pdf
+
+from .parser import parse_pdf
 
 
 def default_output_path(base_dir, now=None):

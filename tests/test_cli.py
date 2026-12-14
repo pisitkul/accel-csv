@@ -8,19 +8,20 @@ import pytest
 from conftest import FIXTURES_PRESENT
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, "app.py")
+SRC = os.path.join(ROOT, "src")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 
 NEED_FIXTURES = pytest.mark.skipif(not FIXTURES_PRESENT, reason="PDF fixtures (TRB*.pdf) are kept local only")
 
 
-def _run(*args, cwd=None, env_extra=None):
+def _run(*args, cwd=None, env_extra=None, module="accel_csv.cli"):
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [SRC, env.get("PYTHONPATH")]))
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
-        [sys.executable, APP, *args],
+        [sys.executable, "-m", module, *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -49,6 +50,12 @@ def test_cli_end_to_end(tmp_path):
 
 def test_cli_no_matching_files(tmp_path):
     res = _run("--input", str(tmp_path), "--output", str(tmp_path / "out.csv"))
+    assert res.returncode == 1
+    assert "No TRB*.pdf files found" in res.stderr
+
+
+def test_python_m_entry_point_runs_cli(tmp_path):
+    res = _run("--input", str(tmp_path), "--output", str(tmp_path / "out.csv"), module="accel_csv")
     assert res.returncode == 1
     assert "No TRB*.pdf files found" in res.stderr
 

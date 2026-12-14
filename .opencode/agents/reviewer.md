@@ -73,14 +73,14 @@ Reviewer เป็น **read-only**: ห้ามแก้ไฟล์ ห้า
 ### 1. Invariant ของ repo — ผิดข้อไหนคือ must-have ทันที
 
 - CSV ทุกตัวเขียนด้วย `encoding="utf-8-sig"` (ต้องมี BOM เพื่อให้ Excel ไทยอ่านถูก) และ `newline=""`
-- dedup key คือ `(product_code, serial)` และทำที่ `merge()` — **ไม่ใช่ที่ `parser.py`**
+- dedup key คือ `(product_code, serial)` และทำที่ `merge()` — **ไม่ใช่ที่ `src/accel_csv/parser.py`**
 - ลำดับ SKU และลำดับ serial ต้องคงลำดับที่พบ (`OrderedDict` + `_dedup_keep_order`)
 - matrix: header = SKU เรียงตามลำดับที่พบ, เติม `""` เมื่อ serial ของคอลัมน์นั้นหมด
 - `write_xlsx` ต้อง import `openpyxl` แบบ **lazy** — ผู้ใช้ที่ไม่ใช้ `--xlsx` ต้องไม่ถูกบังคับติดตั้ง
 - parse error ของไฟล์ใดไฟล์หนึ่งห้ามทำให้ทั้ง batch ล้ม (`parse_many` เก็บลง report)
-- `parser.py` เป็นพิกัด x จาก pdfplumber: **ห้าม widen threshold / เพิ่มเงื่อนไขหลวม ๆ ให้ PDF ไฟล์เดียวผ่าน**
+- `src/accel_csv/parser.py` เป็นพิกัด x จาก pdfplumber: **ห้าม widen threshold / เพิ่มเงื่อนไขหลวม ๆ ให้ PDF ไฟล์เดียวผ่าน**
   ถ้า diff ทำแบบนั้น ให้ block และขอหลักฐานว่าไฟล์อื่นในชุดยังผ่าน
-- CLI (`app.py`) และ GUI (`gui.py`) ต้องเรียกผ่าน `model.py` ชุดเดียวกัน ไม่มี logic แปลงซ้ำสองที่
+- CLI (`src/accel_csv/cli.py`) และ GUI (`src/accel_csv/gui.py`) ต้องเรียกผ่าน `src/accel_csv/model.py` ชุดเดียวกัน ไม่มี logic แปลงซ้ำสองที่
 
 ### 2. Gate
 

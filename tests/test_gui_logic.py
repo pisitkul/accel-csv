@@ -1,7 +1,7 @@
 import os
 
-import gui
-from model import default_output_path, get_downloads_dir
+from accel_csv import gui
+from accel_csv.model import default_output_path, get_downloads_dir
 
 
 def test_scan_pdf_files_filters(tmp_path):

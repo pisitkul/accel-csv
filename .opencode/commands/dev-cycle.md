@@ -14,7 +14,7 @@ Issue: **#$ARGUMENTS**
 - Merging into `development` does not close the issue (`Closes #N` only fires for the default
   branch), so closing it belongs to the owner: report the remaining step instead of closing it.
 - If any step fails in a way that changes scope (missing acceptance criteria, conflicting work, failing gate you cannot fix safely), stop and report instead of guessing.
-- Follow `CONTRIBUTING.md`, and load the skills `accel-csv-dev` (always) and `pdf-transfer-parser` (if `parser.py` is involved).
+- Follow `CONTRIBUTING.md`, and load the skills `accel-csv-dev` (always) and `pdf-transfer-parser` (if `src/accel_csv/parser.py` is involved).
 
 ## 1. Read the issue
 

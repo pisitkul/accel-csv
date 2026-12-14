@@ -12,10 +12,11 @@ description: Use when changing code, tests, or docs in the accel-csv repository 
 
 | ไฟล์ | หน้าที่ |
 | --- | --- |
-| `parser.py` | pdfplumber อ่าน word แล้ว parse ตามพิกัด x — ดู skill `pdf-transfer-parser` ก่อนแก้ |
-| `model.py` | รวมผลหลายไฟล์, dedup, สร้าง matrix, เขียน csv/xlsx |
-| `app.py` | CLI: `--input <ไฟล์/โฟลเดอร์>` `--output` `--xlsx` `--long` |
-| `gui.py` | tkinter GUI (จำไฟล์ล่าสุดใน `gui_config.json`, default output = Downloads) |
+| `src/accel_csv/parser.py` | pdfplumber อ่าน word แล้ว parse ตามพิกัด x — ดู skill `pdf-transfer-parser` ก่อนแก้ |
+| `src/accel_csv/model.py` | รวมผลหลายไฟล์, dedup, สร้าง matrix, เขียน csv/xlsx |
+| `src/accel_csv/cli.py` | CLI: `--input <ไฟล์/โฟลเดอร์>` `--output` `--xlsx` `--long` |
+| `src/accel_csv/gui.py` | tkinter GUI (จำไฟล์ล่าสุดใน `gui_config.json`, default output = Downloads) |
+| `src/accel_csv/__main__.py` | entry point `python -m accel_csv` |
 | `tests/` | conftest มี helper `word(x0, text, top)` สำหรับสร้าง word dict ปลอม |
 
 ## Invariants ที่ห้ามพัง

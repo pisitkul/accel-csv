@@ -11,7 +11,7 @@ import os
 import pytest
 from conftest import FIXTURES_PRESENT
 
-import gui
+from accel_csv import gui
 
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "TRB018326080800044-Tranfer.pdf")
 
