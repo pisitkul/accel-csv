@@ -59,9 +59,21 @@ main                  ← release เท่านั้น (merge จาก deve
      (ใส่ quote เมื่อ path มีช่องว่าง; ถ้าให้ทั้ง argument และ env var — argument ชนะ)
 5. **push + เปิด PR เข้า `development`** (PR body เติมตาม `.github/PULL_REQUEST_TEMPLATE.md`)
    - ระบุ `Closes #<issue>` หรือ `Refs #<issue>` ใน description
+   - `Closes #<issue>` **ไม่ปิด issue ให้** เมื่อ base เป็น `development` — GitHub ปิดอัตโนมัติ
+     เฉพาะ PR ที่ merge เข้า default branch (`main`) เท่านั้น คำนี้จึงเป็นแค่การเชื่อมโยงว่าตรงกับ
+     issue ไหน ตัวปิดงานคือข้อ 7
    - CI (`windows-latest`: ruff + format + compileall + pytest) ต้องเขียว
 6. **review + merge** — เจ้าของ repo เป็นผู้กด merge เท่านั้น (ผู้พัฒนา/agent ทำถึงขั้นเปิด PR)
-7. **ลบ branch งาน** หลัง merge
+7. **ปิด issue ด้วยมือ** ทันทีที่ merge commit ขึ้น `development`
+   (เจ้าของ repo หรือคนที่ merge เป็นคนทำ — agent ไม่ปิดเอง)
+   ```sh
+   gh issue close <n> --reason completed --comment "งานเข้า development แล้วผ่าน PR #<pr> (merge commit <sha>)"
+   ```
+   - เขียนเป็นบรรทัดเดียวเพื่อ copy ไป cmd/PowerShell ได้ (`\` ต่อบรรทัดใช้ได้เฉพาะ sh/bash)
+   - ใส่ comment อ้าง PR + merge commit เสมอ เพื่อให้ย้อนได้ว่างานไหนปิด issue ไหน
+   - ถ้างานยังไม่ครบเกณฑ์ ให้ comment ว่าเหลืออะไรแล้ว**ไม่ต้องปิด** (หรือเปิด issue ใหม่สำหรับส่วนที่เหลือ)
+   - ถ้าลืมปิด issue จะค้างอยู่ทั้งที่งานเสร็จ ทำให้ milestone และ checklist ตอน release ไม่ตรงกับความจริง
+8. **ลบ branch งาน** หลัง merge
 
 ## Merge policy
 
@@ -70,6 +82,8 @@ main                  ← release เท่านั้น (merge จาก deve
 | `<type>/…` → `development` | **Merge commit** (ปกติ) | เก็บ commit ย่อยของงานไว้ ไล่ที่มาได้ |
 | `development` → `main` | **Squash merge** | `main` ได้ 1 commit ต่อ 1 release อ่านง่าย |
 
+- merge เข้า `development` ไม่ปิด issue อัตโนมัติ (`Closes #N` ทำงานเฉพาะ base เป็น `main`)
+  ⇒ เจ้าของ repo หรือคนที่ merge ต้องปิด issue เองตามข้อ 7 ของลำดับการทำงาน
 - ห้าม merge `development` → `main` เมื่อ CI แดง หรือยังมี issue ใน milestone ที่ค้าง
 - `main` ไม่รับ commit ตรงทุกกรณี (hotfix ก็ให้เข้า `development` แล้วรวมรอบ release)
 

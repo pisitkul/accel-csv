@@ -11,6 +11,8 @@ Issue: **#$ARGUMENTS**
 - Never run `git push --force`, `git reset --hard`, `git clean`, or rewrite published history.
 - Never commit PDFs, generated CSV/XLSX, `gui_config.json`, `reports/`, secrets, or env files.
 - Never merge, approve, close, or delete a branch/PR on your own initiative.
+- Merging into `development` does not close the issue (`Closes #N` only fires for the default
+  branch), so closing it belongs to the owner: report the remaining step instead of closing it.
 - If any step fails in a way that changes scope (missing acceptance criteria, conflicting work, failing gate you cannot fix safely), stop and report instead of guessing.
 - Follow `CONTRIBUTING.md`, and load the skills `accel-csv-dev` (always) and `pdf-transfer-parser` (if `parser.py` is involved).
 
@@ -69,7 +71,7 @@ Success condition: reviewer reports **no must-have**, gates pass, and every rema
 
 1. Commit with Conventional Commits in English, e.g. `fix: keep serials that continue on the next page`. Use `git commit -F <file>` if the shell mangles quotes.
 2. `git push -u origin HEAD`.
-3. Open the PR against `development` using `.github/PULL_REQUEST_TEMPLATE.md` as the structure. Body must include: `Closes #$ARGUMENTS`, what/why, verification output (commands + passed/skipped), notes on skipped fixture tests, risks/rollback, and either `## Follow-ups (to decide at merge)` with the deferred items or `None`.
+3. Open the PR against `development` using `.github/PULL_REQUEST_TEMPLATE.md` as the structure. Body must include: `Closes #$ARGUMENTS` (linkage only — it does not close the issue; see the guardrails), what/why, verification output (commands + passed/skipped), notes on skipped fixture tests, risks/rollback, and either `## Follow-ups (to decide at merge)` with the deferred items or `None`.
 4. Add the review verdict to the body: rounds used and confirmation that no must-have is open.
 5. Print the PR URL.
 
@@ -81,6 +83,8 @@ Report, in this order:
 - one-line summary of the change
 - gate results (passed/skipped, formatting, lint)
 - review verdict: rounds used, must-have = none, and the follow-ups left in the PR
+- the manual step the owner owes after merging: `gh issue close $ARGUMENTS --reason completed`
+  with a comment naming the PR and merge commit — `Closes` does not close it on `development`
 - anything the owner must decide or do (including "ready for your merge")
 
 Do **not** merge, do not mark ready/approve, do not delete the branch. Merge-time decisions (including follow-ups) are the owner's — wait for the order.
