@@ -76,7 +76,27 @@ python -m compileall -q parser.py model.py app.py gui.py tests
 python -m pytest --junitxml=reports\junit.xml --cov=parser --cov=model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
 
-ต้องการ install dev dependencies: `pip install -r requirements-dev.txt` (ruff, pytest-cov, pytest-html)
+ต้องการ install dev dependencies:
+`pip install -r requirements.txt -r requirements-dev.txt`
+(ruff, pytest, pytest-cov + coverage, pytest-html + pytest-metadata)
+
+dev dependencies ถูก **pin version แน่นอน** เพื่อให้เครื่อง dev กับ CI ได้ชุดเดียวกัน
+(`requirements.txt` ก็ pin แบบเดียวกัน) — pin เฉพาะ dependency ทางตรงที่มีผลกับผลเทสต์
+ส่วน dependency ของ dependency (coverage, pytest-metadata, pluggy, jinja2, packaging)
+ยังขยับได้ตามที่ pip resolve ถ้าจะ pin พวกนี้เพิ่ม ต้องเช็ค `Requires-Python` ด้วย
+เช่น `coverage` 7.11 ขึ้นไปต้องการ Python 3.10 และ 7.17 ขึ้นไปต้องการ 3.11
+ดังนั้นบน Python 3.9 (ตามที่โปรเจกต์ประกาศ) pip จะ resolve ได้สูงสุดที่ 7.10.7
+
+เวลาจะอัปเดต:
+
+1. `pip install -U ruff pytest pytest-cov pytest-html` บนเครื่อง dev
+2. เช็คว่า version ใหม่ยังรองรับ Python 3.9 ตาม `pyproject.toml` หรือไม่ — ถ้าเป็น major
+   bump ที่ทิ้ง 3.9 ให้แยก PR (แก้ `requires-python` พร้อมกัน ไม่ใช่แอบ bump เงียบ ๆ)
+3. `python -m pip show ruff pytest pytest-cov pytest-html`
+   แล้วแก้เลขใน `requirements-dev.txt` ให้ตรง (แก้ด้วยมือ ไม่ใช้ `pip freeze`
+   เพราะจะติดตัวที่ไม่ได้ตั้งใจ)
+4. รัน `scripts\run_tests.bat` ให้ผ่าน
+5. push แล้วรอ CI เขียว — ถ้า plugin ใหม่ทำเทสต์พัง ให้ลด version กลับ ไม่ใช่แก้เทสต์ให้ผ่าน
 
 ## หมายเหตุ
 - อ่านได้เฉพาะ PDF รูปแบบใบโอนสินค้า (ตารางที่วาดด้วย rects/curves,
