@@ -38,7 +38,9 @@ python -m pytest -q
 หรือ `scripts\run_tests.bat` (สร้าง report ที่ `reports/`)
 
 - ใน environment ที่ Temp ปกติเขียนไม่ได้ ให้เติม
-  `--basetemp=C:\Users\pratc\AppData\Local\Temp\opencode\pt1`
+  `--basetemp=C:\Users\pratc\AppData\Local\Temp\opencode\pt1` หรือให้สคริปต์จัดการ:
+  `scripts\run_tests.bat "C:\Users\pratc\AppData\Local\Temp\opencode\pt1"`
+  (หรือ `set "PYTEST_BASETEMP=<โฟลเดอร์>"`; argument ชนะ env var)
 - ถ้าไม่มี `tests/fixtures/TRB*.pdf` เทสต์ที่ใช้ PDF จริงจะ skip (~31 ตัว)
   ต้องบอกใน PR ว่าได้/ไม่ได้รันชุดนั้น
 

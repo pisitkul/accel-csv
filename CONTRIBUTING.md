@@ -54,7 +54,9 @@ main                  ← release เท่านั้น (merge จาก deve
    ```
    หรือ `scripts\run_tests.bat` (ได้ report ที่ `reports/` ด้วย)
    - ถ้าอยู่ใน environment ที่เขียน temp ปกติไม่ได้ ให้เติม
-     `--basetemp=<โฟลเดอร์ที่เขียนได้>` ตอนเรียก pytest
+     `--basetemp=<โฟลเดอร์ที่เขียนได้>` ตอนเรียก pytest หรือส่งโฟลเดอร์เป็น argument
+     ให้สคริปต์: `scripts\run_tests.bat "<โฟลเดอร์>"` หรือ `set "PYTEST_BASETEMP=<โฟลเดอร์>"`
+     (ใส่ quote เมื่อ path มีช่องว่าง; ถ้าให้ทั้ง argument และ env var — argument ชนะ)
 5. **push + เปิด PR เข้า `development`** (PR body เติมตาม `.github/PULL_REQUEST_TEMPLATE.md`)
    - ระบุ `Closes #<issue>` หรือ `Refs #<issue>` ใน description
    - CI (`windows-latest`: ruff + format + compileall + pytest) ต้องเขียว
