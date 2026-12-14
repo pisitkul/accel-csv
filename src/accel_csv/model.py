@@ -114,7 +114,10 @@ def write_long_csv(merged, path, encoding="utf-8-sig"):
 
 
 def write_xlsx(merged, path, with_long_sheet=False):
-    from openpyxl import Workbook
+    try:
+        from openpyxl import Workbook
+    except ImportError as exc:
+        raise RuntimeError("openpyxl is required to write .xlsx output. Install it with: pip install openpyxl") from exc
 
     headers, rows = build_matrix(merged)
     wb = Workbook()
