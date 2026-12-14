@@ -26,6 +26,7 @@ def test_write_long_csv(tmp_path):
 
 
 def test_write_xlsx(tmp_path):
+    pytest.importorskip("openpyxl", exc_type=ImportError)
     merged = {"A": ["1", "2"], "B": ["9"]}
     out = tmp_path / "out.xlsx"
     write_xlsx(merged, str(out), with_long_sheet=True)
@@ -59,6 +60,7 @@ def test_write_csv_overwrites_existing(tmp_path):
 
 
 def test_write_xlsx_without_long_sheet(tmp_path):
+    pytest.importorskip("openpyxl", exc_type=ImportError)
     merged = {"A": ["1"]}
     out = tmp_path / "out.xlsx"
     write_xlsx(merged, str(out), with_long_sheet=False)

@@ -47,6 +47,9 @@ python -m pytest -q
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
 - เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
+- CI รัน 2 job: `test` (ติดตั้ง `requirements.txt` ตามปกติ) และ `without-openpyxl`
+  (ถอน `openpyxl` แล้วรัน suite ทั้งชุด — เทสต์ที่ต้องใช้ openpyxl จะ skip
+  ส่วน `test_write_xlsx_without_openpyxl` ยังรันและยืนยันข้อความ error)
 - GUI (`tests/test_gui.py`) ทดสอบแบบ widget จริง headless (window ถูกซ่อน):
   เปิด App จริง, เลือก/ลบไฟล์, ยืนยันการทับไฟล์, รัน generate() จนจบผ่าน mainloop() จริง
   (worker thread จริง), และเรียก main() ยืนยันเปิดได้ไม่ crash —
