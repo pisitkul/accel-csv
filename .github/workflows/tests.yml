@@ -38,11 +38,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install dependencies without openpyxl
+      - name: Install dependencies
         run: |
           pip install -r requirements.txt -r requirements-dev.txt
           pip install --no-deps -e .
-          pip uninstall -y openpyxl
+
+      - name: Remove openpyxl
+        run: pip uninstall -y openpyxl
 
       - name: Confirm openpyxl is unavailable
         run: python -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('openpyxl') is None else 1)"
