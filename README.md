@@ -84,7 +84,8 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 (`requirements.txt` ก็ pin แบบเดียวกัน) — pin เฉพาะ dependency ทางตรงที่มีผลกับผลเทสต์
 ส่วน dependency ของ dependency (coverage, pytest-metadata, pluggy, jinja2, packaging)
 ยังขยับได้ตามที่ pip resolve ถ้าจะ pin พวกนี้เพิ่ม ต้องเช็ค `Requires-Python` ด้วย
-เช่น `coverage` 7.17 ขึ้นไปต้องการ Python 3.11 แต่โปรเจกต์ประกาศ 3.9
+เช่น `coverage` 7.11 ขึ้นไปต้องการ Python 3.10 และ 7.17 ขึ้นไปต้องการ 3.11
+ดังนั้นบน Python 3.9 (ตามที่โปรเจกต์ประกาศ) pip จะ resolve ได้สูงสุดที่ 7.10.7
 
 เวลาจะอัปเดต:
 
