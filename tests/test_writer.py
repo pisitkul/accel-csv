@@ -1,9 +1,17 @@
 import csv
+import importlib.util
 import sys
 
 import pytest
 
 from accel_csv.model import write_csv, write_long_csv, write_xlsx
+
+
+def _skip_without_openpyxl():
+    # Skip only when openpyxl is really absent (e.g. the CI job that uninstalls it).
+    # An installed-but-broken openpyxl must fail the test, not silently skip it.
+    if importlib.util.find_spec("openpyxl") is None:
+        pytest.skip("openpyxl is not installed")
 
 
 def test_write_csv_utf8_sig(tmp_path):
@@ -26,7 +34,7 @@ def test_write_long_csv(tmp_path):
 
 
 def test_write_xlsx(tmp_path):
-    pytest.importorskip("openpyxl", exc_type=ImportError)
+    _skip_without_openpyxl()
     merged = {"A": ["1", "2"], "B": ["9"]}
     out = tmp_path / "out.xlsx"
     write_xlsx(merged, str(out), with_long_sheet=True)
@@ -60,7 +68,7 @@ def test_write_csv_overwrites_existing(tmp_path):
 
 
 def test_write_xlsx_without_long_sheet(tmp_path):
-    pytest.importorskip("openpyxl", exc_type=ImportError)
+    _skip_without_openpyxl()
     merged = {"A": ["1"]}
     out = tmp_path / "out.xlsx"
     write_xlsx(merged, str(out), with_long_sheet=False)
