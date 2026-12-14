@@ -34,7 +34,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~65 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~66 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -43,7 +43,7 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: ~65 passed / 29 skipped — มี PDF ครบ: ~94 passed
+- ไม่มี PDF: ~66 passed / 29 skipped — มี PDF ครบ: ~95 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
 - เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model

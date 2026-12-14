@@ -1,4 +1,7 @@
 import csv
+import sys
+
+import pytest
 
 from accel_csv.model import write_csv, write_long_csv, write_xlsx
 
@@ -64,3 +67,19 @@ def test_write_xlsx_without_long_sheet(tmp_path):
 
     wb = load_workbook(str(out))
     assert wb.sheetnames == ["Matrix"]
+
+
+def test_write_xlsx_without_openpyxl(tmp_path, monkeypatch):
+    # A None entry in sys.modules makes "import openpyxl" raise ImportError,
+    # simulating a machine where the optional dependency is not installed.
+    monkeypatch.setitem(sys.modules, "openpyxl", None)
+    out = tmp_path / "out.xlsx"
+
+    with pytest.raises(RuntimeError) as excinfo:
+        write_xlsx({"A": ["1"]}, str(out))
+
+    message = str(excinfo.value)
+    assert "openpyxl is required" in message
+    assert "pip install openpyxl" in message
+    assert isinstance(excinfo.value.__cause__, ImportError)
+    assert not out.exists()
