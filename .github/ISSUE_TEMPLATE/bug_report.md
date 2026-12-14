@@ -17,8 +17,8 @@ assignees: ""
 
 **ขั้นตอนทำซ้ำ**
 
-<!-- ระบุคำสั่ง/ไฟล์ที่ใช้จริง เช่น
-     python -m accel_csv --input tests\fixtures --output out.csv
+<!-- ระบุขั้นตอน/ไฟล์ที่ใช้จริง เช่น
+     เปิด GUI (scripts\run_gui.bat) แล้วเลือกไฟล์จาก tests\fixtures
      แล้วแนบชื่อไฟล์ PDF หรือข้อมูลตัวอย่างที่ทำให้เกิดปัญหา -->
 
 1.
@@ -37,7 +37,7 @@ assignees: ""
 
 - OS:
 - Python version (`python --version`):
-- อาการเกิดกับ: CLI (`src/accel_csv/cli.py`) / GUI (`src/accel_csv/gui.py`) / ทั้งคู่
+- อาการเกิดกับ: GUI (`src/accel_csv/gui.py`)
 - ไฟล์ PDF มีลักษณะพิเศษอะไร (multi-page, serial ข้ามหน้า, Request_No. ซ้ำ):
 
 **ข้อมูลเพิ่มเติม**

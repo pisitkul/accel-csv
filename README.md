@@ -8,15 +8,17 @@
 ## ความต้องการ
 - Python 3.9+ (ทดสอบกับ 3.12)
 - `pip install -e .` (ติดตั้งแพ็กเกจ `accel_csv` + pdfplumber + openpyxl ตาม `pyproject.toml`)
-  - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m accel_csv` / `python -m accel_csv.gui`
+  - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m accel_csv.gui`
   - ต้องการ dev tools ด้วย: `pip install -e ".[dev]"`
 
 ## วิธีใช้
 
-### GUI (แนะนำ)
+### GUI
 ดับเบิ้ลคลิก `scripts\run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> กด "สร้าง CSV"
 
 หรือรันตรง: `python -m accel_csv.gui` (หรือ `accel-csv-gui` หลัง `pip install -e .`)
+
+ตัวเลือกเพิ่มเติมในหน้า GUI: สร้างไฟล์ Excel (`.xlsx`) และลิสต์ยาว 2 คอลัมน์ `SKU,SN`
 
 หมายเหตุ: เปิดใหม่รายการไฟล์เริ่มว่าง (ไม่ค้างไฟล์เก่า) ไฟล์ผลลัพธ์เริ่มต้นจะอยู่ที่
 โฟลเดอร์ `Downloads` เปลี่ยนที่เก็บเองได้ด้วยช่อง "ไฟล์ผลลัพธ์" หรือปุ่ม `...`
@@ -25,25 +27,14 @@
 ปุ่ม "เปิดโฟลเดอร์ผลลัพธ์" จะเปิดโฟลเดอร์ของไฟล์นั้นจริง ถ้าโฟลเดอร์หายหรือเปิดไม่ได้
 จะมีข้อความแจ้งแทนการเงียบ
 
-### Command Line
-```
-python -m accel_csv --input "C:/Users/admin/Downloads" --output out.csv
-python -m accel_csv --input file1.pdf file2.pdf --xlsx --long
-```
-(ต้องมี `pip install -e .` ก่อน — ใช้ได้ทั้ง `python -m accel_csv` และ `accel-csv`)
-- `--input` รับไฟล์ PDF หรือโฟลเดอร์ (scan หา `TRB*.pdf`)
-- `--output` ไม่ใส่จะได้ชื่ออัตโนมัติ `accel_YYYYMMDD_HHMM.csv` ในโฟลเดอร์ `Downloads`
-- `--xlsx` สร้างไฟล์ Excel เพิ่ม (openpyxl)
-- `--long` สร้างลิสต์ยาว 2 คอลัมน์ `SKU,SN` เพิ่ม
-
 ## เทส
 ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
 (`tests/fixtures/*.pdf`) โฟลเดอร์ `tests/fixtures/` ใน repo มีแค่ README
 
-ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, CLI/GUI
+ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~67 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~65 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -52,10 +43,10 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: ~67 passed / 31 skipped — มี PDF ครบ: ~98 passed
+- ไม่มี PDF: ~65 passed / 29 skipped — มี PDF ครบ: ~94 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
-- เทสต์ CLI end-to-end, unit (layout คำสังเคราะห์), fuzz, writer/gui/model
+- เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
 - GUI (`tests/test_gui.py`) ทดสอบแบบ widget จริง headless (window ถูกซ่อน):
   เปิด App จริง, เลือก/ลบไฟล์, ยืนยันการทับไฟล์, รัน generate() จนจบผ่าน mainloop() จริง
   (worker thread จริง), และเรียก main() ยืนยันเปิดได้ไม่ crash —
@@ -70,9 +61,6 @@ scripts\run_tests.bat
 - `reports/junit.xml` (JUnit XML)
 - `reports/test_report.html` (HTML รายงาน)
 - `reports/coverage_html/` (ผล coverage ของ `src/accel_csv/parser.py` + `src/accel_csv/model.py`)
-
-CLI (`src/accel_csv/cli.py`) ถูกทดสอบแบบ end-to-end ผ่าน subprocess ใน `tests/test_cli.py`
-(จึงไม่อยู่ใน coverage ที่วัดใน-process)
 
 เทียบเท่ากับคำสั่ง manual:
 ```
@@ -130,13 +118,12 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 ## โครงสร้าง
 - `src/accel_csv/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
 - `src/accel_csv/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx / long list
-- `src/accel_csv/cli.py` — CLI (`python -m accel_csv`, entry point `accel-csv`)
 - `src/accel_csv/gui.py` — Desktop GUI (tkinter) (`python -m accel_csv.gui`, entry point `accel-csv-gui`)
 - `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`
   — วิธีเตรียมดู [`tests/fixtures/README.md`](tests/fixtures/README.md))
 - `scripts/run_tests.bat` — lint + compileall + pytest พร้อม gen รายงาน
 - `scripts/run_gui.bat` — เปิด GUI (ดับเบิ้ลคลิกได้)
-- `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry points, config ของ ruff/pytest
+- `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry point, config ของ ruff/pytest
 - `.github/workflows/tests.yml` — CI: รัน test gate อัตโนมัติเมื่อ push/PR
 
 ## License

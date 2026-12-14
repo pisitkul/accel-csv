@@ -76,11 +76,11 @@ Reviewer เป็น **read-only**: ห้ามแก้ไฟล์ ห้า
 - dedup key คือ `(product_code, serial)` และทำที่ `merge()` — **ไม่ใช่ที่ `src/accel_csv/parser.py`**
 - ลำดับ SKU และลำดับ serial ต้องคงลำดับที่พบ (`OrderedDict` + `_dedup_keep_order`)
 - matrix: header = SKU เรียงตามลำดับที่พบ, เติม `""` เมื่อ serial ของคอลัมน์นั้นหมด
-- `write_xlsx` ต้อง import `openpyxl` แบบ **lazy** — ผู้ใช้ที่ไม่ใช้ `--xlsx` ต้องไม่ถูกบังคับติดตั้ง
+- `write_xlsx` ต้อง import `openpyxl` แบบ **lazy** — ผู้ใช้ที่ไม่ได้เปิดตัวเลือก Excel ใน GUI ต้องไม่ถูกบังคับติดตั้ง
 - parse error ของไฟล์ใดไฟล์หนึ่งห้ามทำให้ทั้ง batch ล้ม (`parse_many` เก็บลง report)
 - `src/accel_csv/parser.py` เป็นพิกัด x จาก pdfplumber: **ห้าม widen threshold / เพิ่มเงื่อนไขหลวม ๆ ให้ PDF ไฟล์เดียวผ่าน**
   ถ้า diff ทำแบบนั้น ให้ block และขอหลักฐานว่าไฟล์อื่นในชุดยังผ่าน
-- CLI (`src/accel_csv/cli.py`) และ GUI (`src/accel_csv/gui.py`) ต้องเรียกผ่าน `src/accel_csv/model.py` ชุดเดียวกัน ไม่มี logic แปลงซ้ำสองที่
+- GUI (`src/accel_csv/gui.py`) ต้องเรียกผ่าน `src/accel_csv/model.py` ไม่มี logic แปลงซ้ำ
 
 ### 2. Gate
 
@@ -90,7 +90,7 @@ python -m ruff format --check .
 python -m pytest -q
 ```
 
-- ถ้าไม่มี `tests/fixtures/TRB*.pdf` เทสต์ PDF จะ skip (~31 ตัว) — PR ต้องบอกว่าได้/ไม่ได้รันชุดนั้น
+- ถ้าไม่มี `tests/fixtures/TRB*.pdf` เทสต์ PDF จะ skip (~29 ตัว) — PR ต้องบอกว่าได้/ไม่ได้รันชุดนั้น
 - อย่า flag สิ่งที่ ruff/format/CI จับอยู่แล้ว (formatting, import order, บรรทัดยาว) — CI ทำหน้าที่นั้น
 - ถ้าต้องรัน pytest ใน sandbox ให้เติม `--basetemp` ตาม `CONTRIBUTING.md`
 
@@ -107,7 +107,7 @@ python -m pytest -q
 
 ### 5. Docs sync (must-have เมื่อพฤติกรรม/คำสั่งเปลี่ยน)
 
-- `README.md` — ตัวเลือก CLI/GUI, จำนวนเทสต์, วิธี install
+- `README.md` — วิธีใช้ GUI, จำนวนเทสต์, วิธี install
 - `tests/fixtures/README.md` — baseline และวิธีเตรียม PDF (ถ้าแตะตัวเลข/เงื่อนไข skip)
 - `CONTRIBUTING.md` — ถ้าเปลี่ยน gate/คำสั่ง/ขั้นตอน git
 - `pyproject.toml` / `requirements*.txt` — ถ้าเพิ่ม dependency ต้อง compatible กับ `requires-python` (3.9)
