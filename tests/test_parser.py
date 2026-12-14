@@ -1,7 +1,8 @@
 import random
-from parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words
 
 from conftest import word
+
+from accel_csv.parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words
 
 
 def anchor_row(top, num, code):

@@ -1,6 +1,6 @@
 import csv
 
-from model import write_csv, write_long_csv, write_xlsx
+from accel_csv.model import write_csv, write_long_csv, write_xlsx
 
 
 def test_write_csv_utf8_sig(tmp_path):

@@ -6,7 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from model import (
+from .model import (
     build_matrix,
     default_output_path,
     get_downloads_dir,

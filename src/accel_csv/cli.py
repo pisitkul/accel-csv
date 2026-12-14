@@ -1,14 +1,14 @@
 """CLI for converting TRB*.pdf (ใบโอนสินค้า) into a SKU x Serial CSV.
 
 Examples:
-  python app.py --input "C:/Users/admin/Downloads"
-  python app.py --input file1.pdf file2.pdf --output out.csv --xlsx --long
+  python -m accel_csv --input "C:/Users/admin/Downloads"
+  python -m accel_csv --input file1.pdf file2.pdf --output out.csv --xlsx --long
 """
 
 import argparse
 import sys
 
-from model import (
+from .model import (
     build_matrix,
     collect_pdfs,
     default_output_path,

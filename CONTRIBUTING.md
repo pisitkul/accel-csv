@@ -112,4 +112,4 @@ main                  ← release เท่านั้น (merge จาก deve
 
 เทสต์ที่ต้องใช้ PDF จริงจะ **skip** อัตโนมัติเมื่อ `tests/fixtures/TRB*.pdf` ไม่มีอยู่
 (รายละเอียดวิธีเตรียมไฟล์อยู่ใน `tests/fixtures/README.md`)
-ดังนั้น PR ที่แตะ `parser.py` ควรแจ้งใน description ว่าผู้เขียนได้รันเทสต์ชุด PDF จริงหรือไม่
+ดังนั้น PR ที่แตะ `src/accel_csv/parser.py` ควรแจ้งใน description ว่าผู้เขียนได้รันเทสต์ชุด PDF จริงหรือไม่

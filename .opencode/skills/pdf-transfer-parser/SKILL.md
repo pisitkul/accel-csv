@@ -1,9 +1,9 @@
 ---
 name: pdf-transfer-parser
-description: Use when modifying or debugging parser.py in accel-csv — the coordinate-based pdfplumber parser for IT City stock-transfer PDFs (Product Code / Serial layout, cross-page serials, synthetic word tests).
+description: Use when modifying or debugging src/accel_csv/parser.py in accel-csv — the coordinate-based pdfplumber parser for IT City stock-transfer PDFs (Product Code / Serial layout, cross-page serials, synthetic word tests).
 ---
 
-# PDF transfer parser (parser.py)
+# PDF transfer parser (src/accel_csv/parser.py)
 
 ตารางใน PDF วาดด้วย rect/curve ทำให้ `page.extract_tables()` ใช้ไม่ได้
 จึง parse จาก **พิกัด x ของ word** (`page.extract_words(use_text_flow=False, keep_blank_chars=False)`)

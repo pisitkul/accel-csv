@@ -7,14 +7,14 @@
 
 ## ความต้องการ
 - Python 3.9+ (ทดสอบกับ 3.12)
-- `pip install -r requirements.txt` (pdfplumber)
+- `pip install -r requirements.txt` (pdfplumber + openpyxl) หรือ `pip install -e .`
 
 ## วิธีใช้
 
 ### GUI (แนะนำ)
-ดับเบิ้ลคลิก `run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> กด "สร้าง CSV"
+ดับเบิ้ลคลิก `scripts\run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> กด "สร้าง CSV"
 
-หรือรันตรง: `python gui.py`
+หรือรันตรง: `python -m accel_csv.gui` (หลัง `pip install -e .` ใช้ `accel-csv-gui` ได้)
 
 หมายเหตุ: เปิดใหม่รายการไฟล์เริ่มว่าง (ไม่ค้างไฟล์เก่า) ไฟล์ผลลัพธ์เริ่มต้นจะอยู่ที่
 โฟลเดอร์ `Downloads` เปลี่ยนที่เก็บเองได้ด้วยช่อง "ไฟล์ผลลัพธ์" หรือปุ่ม `...`
@@ -25,9 +25,10 @@
 
 ### Command Line
 ```
-python app.py --input "C:/Users/admin/Downloads" --output out.csv
-python app.py --input file1.pdf file2.pdf --xlsx --long
+python -m accel_csv --input "C:/Users/admin/Downloads" --output out.csv
+python -m accel_csv --input file1.pdf file2.pdf --xlsx --long
 ```
+(หลัง `pip install -e .` ใช้คำสั่ง `accel-csv` แทน `python -m accel_csv` ได้)
 - `--input` รับไฟล์ PDF หรือโฟลเดอร์ (scan หา `TRB*.pdf`)
 - `--output` ไม่ใส่จะได้ชื่ออัตโนมัติ `accel_YYYYMMDD_HHMM.csv` ในโฟลเดอร์ `Downloads`
 - `--xlsx` สร้างไฟล์ Excel เพิ่ม (openpyxl)
@@ -66,17 +67,17 @@ scripts\run_tests.bat
 ผลลัพธ์:
 - `reports/junit.xml` (JUnit XML)
 - `reports/test_report.html` (HTML รายงาน)
-- `reports/coverage_html/` (ผล coverage ของ `parser.py` + `model.py`)
+- `reports/coverage_html/` (ผล coverage ของ `src/accel_csv/parser.py` + `src/accel_csv/model.py`)
 
-CLI (`app.py`) ถูกทดสอบแบบ end-to-end ผ่าน subprocess ใน `tests/test_cli.py`
+CLI (`src/accel_csv/cli.py`) ถูกทดสอบแบบ end-to-end ผ่าน subprocess ใน `tests/test_cli.py`
 (จึงไม่อยู่ใน coverage ที่วัดใน-process)
 
 เทียบเท่ากับคำสั่ง manual:
 ```
 python -m ruff check .
 python -m ruff format --check .
-python -m compileall -q parser.py model.py app.py gui.py tests
-python -m pytest --junitxml=reports\junit.xml --cov=parser --cov=model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
+python -m compileall -q src tests
+python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
 
 ถ้าเครื่องเขียน temp ปกติไม่ได้ (เช่น sandbox ที่ `Temp\pytest-of-<user>` ถูกปฏิเสธสิทธิ์)
@@ -123,13 +124,15 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
   จะเหลือคอลัมน์ว่าง
 
 ## โครงสร้าง
-- `parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
-- `model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx / long list
-- `app.py` — CLI
-- `gui.py` — Desktop GUI (tkinter)
+- `src/accel_csv/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
+- `src/accel_csv/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx / long list
+- `src/accel_csv/cli.py` — CLI (`python -m accel_csv`, entry point `accel-csv`)
+- `src/accel_csv/gui.py` — Desktop GUI (tkinter) (`python -m accel_csv.gui`, entry point `accel-csv-gui`)
 - `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`
   — วิธีเตรียมดู [`tests/fixtures/README.md`](tests/fixtures/README.md))
 - `scripts/run_tests.bat` — lint + compileall + pytest พร้อม gen รายงาน
+- `scripts/run_gui.bat` — เปิด GUI (ดับเบิ้ลคลิกได้)
+- `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry points, config ของ ruff/pytest
 - `.github/workflows/tests.yml` — CI: รัน test gate อัตโนมัติเมื่อ push/PR
 
 ## License
