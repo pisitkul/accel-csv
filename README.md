@@ -7,14 +7,16 @@
 
 ## ความต้องการ
 - Python 3.9+ (ทดสอบกับ 3.12)
-- `pip install -r requirements.txt` (pdfplumber + openpyxl) หรือ `pip install -e .`
+- `pip install -e .` (ติดตั้งแพ็กเกจ `accel_csv` + pdfplumber + openpyxl ตาม `pyproject.toml`)
+  - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m accel_csv` / `python -m accel_csv.gui`
+  - ต้องการ dev tools ด้วย: `pip install -e ".[dev]"`
 
 ## วิธีใช้
 
 ### GUI (แนะนำ)
 ดับเบิ้ลคลิก `scripts\run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> กด "สร้าง CSV"
 
-หรือรันตรง: `python -m accel_csv.gui` (หลัง `pip install -e .` ใช้ `accel-csv-gui` ได้)
+หรือรันตรง: `python -m accel_csv.gui` (หรือ `accel-csv-gui` หลัง `pip install -e .`)
 
 หมายเหตุ: เปิดใหม่รายการไฟล์เริ่มว่าง (ไม่ค้างไฟล์เก่า) ไฟล์ผลลัพธ์เริ่มต้นจะอยู่ที่
 โฟลเดอร์ `Downloads` เปลี่ยนที่เก็บเองได้ด้วยช่อง "ไฟล์ผลลัพธ์" หรือปุ่ม `...`
@@ -28,7 +30,7 @@
 python -m accel_csv --input "C:/Users/admin/Downloads" --output out.csv
 python -m accel_csv --input file1.pdf file2.pdf --xlsx --long
 ```
-(หลัง `pip install -e .` ใช้คำสั่ง `accel-csv` แทน `python -m accel_csv` ได้)
+(ต้องมี `pip install -e .` ก่อน — ใช้ได้ทั้ง `python -m accel_csv` และ `accel-csv`)
 - `--input` รับไฟล์ PDF หรือโฟลเดอร์ (scan หา `TRB*.pdf`)
 - `--output` ไม่ใส่จะได้ชื่ออัตโนมัติ `accel_YYYYMMDD_HHMM.csv` ในโฟลเดอร์ `Downloads`
 - `--xlsx` สร้างไฟล์ Excel เพิ่ม (openpyxl)
@@ -92,12 +94,14 @@ path มีช่องว่างให้ใส่ quote เสมอ สค�
 ส่ง root ของไดรฟ์หรือแชร์ (เช่น `C:\`) ไม่ได้ — สคริปต์จะปฏิเสธและ exit 2
 โฟลเดอร์ basetemp ควรเป็นที่ว่างสำหรับงานชั่วคราว — pytest จะล้างและสร้างใหม่ทุกครั้งที่รัน
 
-ต้องการ install dev dependencies:
-`pip install -r requirements.txt -r requirements-dev.txt`
+ต้องการ install ตัวแพ็กเกจ + dev dependencies:
+`pip install -e ".[dev]"`
 (ruff, pytest, pytest-cov + coverage, pytest-html + pytest-metadata)
+หรือใช้ไฟล์ requirements เหมือนเดิม: `pip install -r requirements.txt -r requirements-dev.txt`
+(CI ใช้ไฟล์นี้ — ต้องตรงกับ `pyproject.toml` `[project]` / `[project.optional-dependencies]`)
 
 dev dependencies ถูก **pin version แน่นอน** เพื่อให้เครื่อง dev กับ CI ได้ชุดเดียวกัน
-(`requirements.txt` ก็ pin แบบเดียวกัน) — pin เฉพาะ dependency ทางตรงที่มีผลกับผลเทสต์
+(`requirements.txt` และ `pyproject.toml` ก็ pin แบบเดียวกัน) — pin เฉพาะ dependency ทางตรงที่มีผลกับผลเทสต์
 ส่วน dependency ของ dependency (coverage, pytest-metadata, pluggy, jinja2, packaging)
 ยังขยับได้ตามที่ pip resolve ถ้าจะ pin พวกนี้เพิ่ม ต้องเช็ค `Requires-Python` ด้วย
 เช่น `coverage` 7.11 ขึ้นไปต้องการ Python 3.10 และ 7.17 ขึ้นไปต้องการ 3.11
@@ -109,8 +113,8 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 2. เช็คว่า version ใหม่ยังรองรับ Python 3.9 ตาม `pyproject.toml` หรือไม่ — ถ้าเป็น major
    bump ที่ทิ้ง 3.9 ให้แยก PR (แก้ `requires-python` พร้อมกัน ไม่ใช่แอบ bump เงียบ ๆ)
 3. `python -m pip show ruff pytest pytest-cov pytest-html`
-   แล้วแก้เลขใน `requirements-dev.txt` ให้ตรง (แก้ด้วยมือ ไม่ใช้ `pip freeze`
-   เพราะจะติดตัวที่ไม่ได้ตั้งใจ)
+   แล้วแก้เลขใน `requirements-dev.txt` และ `pyproject.toml` (`[project.optional-dependencies]`)
+   ให้ตรงกัน (แก้ด้วยมือ ไม่ใช้ `pip freeze` เพราะจะติดตัวที่ไม่ได้ตั้งใจ)
 4. รัน `scripts\run_tests.bat` ให้ผ่าน
 5. push แล้วรอ CI เขียว — ถ้า plugin ใหม่ทำเทสต์พัง ให้ลด version กลับ ไม่ใช่แก้เทสต์ให้ผ่าน
 
