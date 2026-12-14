@@ -80,7 +80,7 @@ Reviewer เป็น **read-only**: ห้ามแก้ไฟล์ ห้า
 - parse error ของไฟล์ใดไฟล์หนึ่งห้ามทำให้ทั้ง batch ล้ม (`parse_many` เก็บลง report)
 - `src/accel_csv/parser.py` เป็นพิกัด x จาก pdfplumber: **ห้าม widen threshold / เพิ่มเงื่อนไขหลวม ๆ ให้ PDF ไฟล์เดียวผ่าน**
   ถ้า diff ทำแบบนั้น ให้ block และขอหลักฐานว่าไฟล์อื่นในชุดยังผ่าน
-- CLI (`src/accel_csv/cli.py`) และ GUI (`src/accel_csv/gui.py`) ต้องเรียกผ่าน `src/accel_csv/model.py` ชุดเดียวกัน ไม่มี logic แปลงซ้ำสองที่
+- GUI (`src/accel_csv/gui.py`) ต้องเรียกผ่าน `src/accel_csv/model.py` ไม่มี logic แปลงซ้ำ
 
 ### 2. Gate
 
@@ -107,7 +107,7 @@ python -m pytest -q
 
 ### 5. Docs sync (must-have เมื่อพฤติกรรม/คำสั่งเปลี่ยน)
 
-- `README.md` — ตัวเลือก CLI/GUI, จำนวนเทสต์, วิธี install
+- `README.md` — วิธีใช้ GUI, จำนวนเทสต์, วิธี install
 - `tests/fixtures/README.md` — baseline และวิธีเตรียม PDF (ถ้าแตะตัวเลข/เงื่อนไข skip)
 - `CONTRIBUTING.md` — ถ้าเปลี่ยน gate/คำสั่ง/ขั้นตอน git
 - `pyproject.toml` / `requirements*.txt` — ถ้าเพิ่ม dependency ต้อง compatible กับ `requires-python` (3.9)

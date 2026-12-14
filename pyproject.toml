@@ -22,7 +22,6 @@ dev = [
 ]
 
 [project.scripts]
-accel-csv = "accel_csv.cli:main"
 accel-csv-gui = "accel_csv.gui:main"
 
 [tool.setuptools.packages.find]
