@@ -1,0 +1,13 @@
+# Normalize line endings inside the repository, and let each file type choose
+# its checkout form so a diff only shows the lines that actually changed.
+#
+# Why: without this file, git applies whatever `core.autocrlf` the machine
+# happens to use. A contributor with autocrlf=false re-commits the .bat files
+# with CRLF and the next PR shows them as rewritten end-to-end.
+* text=auto
+
+# cmd.exe launchers stay CRLF in the working tree (repo copy is still LF).
+*.bat text eol=crlf
+
+# Shell scripts must keep LF or they fail with "bad interpreter".
+*.sh text eol=lf
