@@ -117,6 +117,9 @@ python -m pytest -q
 - branch `<type>/<slug>`, commit Conventional Commits (หัวข้ออังกฤษสั้น), 1 งาน = 1 PR
 - PR body ตาม `.github/PULL_REQUEST_TEMPLATE.md` + มี `Closes #N` หรือ `Refs #N`
 - PR target = `development` (ห้ามยิงเข้า `main`)
+- `Closes #N` ไม่ปิด issue ให้เมื่อ base เป็น `development` — ถ้า PR body หรือขั้นตอนใดอ้างว่า `Closes`
+  ปิด issue อัตโนมัติ หรือไม่ระบุขั้นตอนปิด issue หลัง merge ให้เป็น nit พร้อมเตือนว่าเจ้าของต้อง
+  `gh issue close <n> --reason completed`
 
 ## สิ่งที่ห้าม flag (false positive)
 

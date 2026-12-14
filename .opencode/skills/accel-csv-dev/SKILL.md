@@ -50,6 +50,9 @@ python -m pytest -q
 - 1 issue = 1 branch = 1 PR; commit แบบ Conventional Commits (อังกฤษ, หัวข้อสั้น)
 - เจ้าของ repo เป็นคน merge — agent ทำถึงขั้นเปิด PR เท่านั้น
 - PR → `development` ใช้ merge commit; `development` → `main` ใช้ squash
+- **merge เข้า `development` ไม่ปิด issue ให้** — `Closes #N` ทำงานเฉพาะ base เป็น `main`
+  หลัง merge ต้องปิดเอง: `gh issue close <n> --reason completed` พร้อม comment อ้าง PR + merge commit
+  (ถ้าทำงานถึงขั้นเปิด PR ให้แจ้ง owner ว่าเป็นขั้นตอนที่เหลือ)
 
 ## ข้อควรระวัง
 
