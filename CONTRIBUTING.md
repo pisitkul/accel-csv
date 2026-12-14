@@ -62,7 +62,9 @@ main                  ← release เท่านั้น (merge จาก deve
    - `Closes #<issue>` **ไม่ปิด issue ให้** เมื่อ base เป็น `development` — GitHub ปิดอัตโนมัติ
      เฉพาะ PR ที่ merge เข้า default branch (`main`) เท่านั้น คำนี้จึงเป็นแค่การเชื่อมโยงว่าตรงกับ
      issue ไหน ตัวปิดงานคือข้อ 7
-   - CI (`windows-latest`: ruff + format + compileall + pytest) ต้องเขียว
+   - CI (`windows-latest`) รัน 2 jobs และต้องเขียวทั้งคู่:
+     `test` (ruff + format + compileall + pytest) และ `without-openpyxl`
+     (ถอน openpyxl แล้วรัน pytest ทั้งชุด)
 6. **review + merge** — เจ้าของ repo เป็นผู้กด merge เท่านั้น (ผู้พัฒนา/agent ทำถึงขั้นเปิด PR)
 7. **ปิด issue ด้วยมือ** ทันทีที่ merge commit ขึ้น `development`
    (เจ้าของ repo หรือคนที่ merge เป็นคนทำ — agent ไม่ปิดเอง)
