@@ -26,19 +26,6 @@ def get_downloads_dir():
     return os.getcwd()
 
 
-def collect_pdfs(paths):
-    """Expand files/folders into a list of TRB*.pdf files (kept in order)."""
-    out = []
-    for path in paths:
-        if os.path.isdir(path):
-            for name in sorted(os.listdir(path)):
-                if name.lower().startswith("trb") and name.lower().endswith(".pdf"):
-                    out.append(os.path.join(path, name))
-        else:
-            out.append(path)
-    return out
-
-
 def parse_many(paths, progress=None):
     """Parse several PDFs; per-file errors do not stop the batch.
 

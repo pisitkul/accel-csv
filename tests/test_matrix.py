@@ -4,7 +4,6 @@ from datetime import datetime
 import accel_csv.model as model
 from accel_csv.model import (
     build_matrix,
-    collect_pdfs,
     default_output_path,
     long_rows,
     merge,
@@ -44,14 +43,6 @@ def test_header_order_first_seen():
     }
     headers, _ = build_matrix(merge(fileset))
     assert headers == ["beta", "alpha"]
-
-
-def test_collect_pdfs_folder(tmp_path):
-    for name in ["TRB018326000001-Tranfer.pdf", "TRB018326000002.pdf", "notes.txt"]:
-        (tmp_path / name).write_text("x", encoding="utf-8")
-    paths = collect_pdfs([str(tmp_path)])
-    assert len(paths) == 2
-    assert all(p.endswith(".pdf") for p in paths)
 
 
 def test_parse_many_isolates_errors(tmp_path):
@@ -107,24 +98,3 @@ def test_parse_many_progress_callback(monkeypatch):
     assert report["files_failed"] == 1
     assert len(report["errors"]) == 1
     assert calls == [(1, 3, False), (2, 3, True), (3, 3, False)]
-
-
-def test_collect_pdfs_mixed_dir_and_file(tmp_path):
-    folder = tmp_path / "d"
-    folder.mkdir()
-    (folder / "TRB0001.pdf").write_text("x", encoding="utf-8")
-    (folder / "TRB0002.pdf").write_text("x", encoding="utf-8")
-    direct = tmp_path / "TRB0003.pdf"
-    direct.write_text("x", encoding="utf-8")
-    paths = collect_pdfs([str(folder), str(direct)])
-    assert [os.path.basename(p) for p in paths] == [
-        "TRB0001.pdf",
-        "TRB0002.pdf",
-        "TRB0003.pdf",
-    ]
-
-
-def test_collect_pdfs_keeps_explicit_any_file(tmp_path):
-    f = tmp_path / "notes.txt"
-    f.write_text("x", encoding="utf-8")
-    assert collect_pdfs([str(f)]) == [str(f)]
