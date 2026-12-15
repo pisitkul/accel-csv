@@ -36,7 +36,7 @@ target-version = "py39"
 exclude = ["tests/fixtures"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "F", "I", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

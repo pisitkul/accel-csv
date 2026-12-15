@@ -192,7 +192,8 @@ class App:
                 xlsx_path = out.rsplit(".", 1)[0] + ".xlsx"
                 write_xlsx(merged, xlsx_path, with_long_sheet=bool(self.long_var.get()))
                 extra.append(xlsx_path)
-        except Exception as exc:  # noqa: BLE001
+        # Worker thread: report any failure in the GUI instead of crashing the thread.
+        except Exception as exc:
             msg = str(exc)
             self.root.after(0, self._done_with_error, msg)
             return
@@ -231,7 +232,8 @@ class App:
             return
         try:
             os.startfile(folder)  # Windows only
-        except Exception as exc:  # noqa: BLE001 - show the OS error instead of swallowing it
+        except Exception as exc:
+            # Show the OS error instead of swallowing it.
             messagebox.showwarning("เปิดโฟลเดอร์ไม่ได้", "{}\n{}".format(folder, exc))
 
     def _output_folder(self):

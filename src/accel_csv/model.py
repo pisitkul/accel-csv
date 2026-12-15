@@ -38,7 +38,8 @@ def parse_many(paths, progress=None):
     for index, path in enumerate(paths):
         try:
             result, warnings = parse_pdf(path)
-        except Exception as exc:  # noqa: BLE001 - per-file robustness
+        # Per-file robustness: one bad PDF must not stop the batch.
+        except Exception as exc:
             report["files_failed"] += 1
             report["errors"].append((os.path.basename(path), str(exc)))
             if progress:

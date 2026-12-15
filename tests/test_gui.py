@@ -181,7 +181,7 @@ def test_done_with_error_updates_state(app):
 
 
 def test_open_output_dir_uses_last_output(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     folder = tmp_path / "sub"
     folder.mkdir()
     instance._last_output = str(folder / "out.csv")
@@ -193,7 +193,7 @@ def test_open_output_dir_uses_last_output(tmp_path, app, monkeypatch):
 
 def test_open_output_dir_uses_output_entry_before_any_run(tmp_path, app, monkeypatch):
     """Regression: the button used to fall back to the project cwd."""
-    root, instance = app
+    _root, instance = app
     folder = tmp_path / "chosen"
     folder.mkdir()
     instance.out_var.set(str(folder / "out.csv"))
@@ -204,7 +204,7 @@ def test_open_output_dir_uses_output_entry_before_any_run(tmp_path, app, monkeyp
 
 
 def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     downloads = tmp_path / "dl"
     downloads.mkdir()
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(downloads))
@@ -217,7 +217,7 @@ def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
 
 
 def test_open_output_dir_warns_when_folder_missing(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     instance.out_var.set(str(tmp_path / "nope" / "out.csv"))
     warnings = []
     started = []
@@ -229,7 +229,7 @@ def test_open_output_dir_warns_when_folder_missing(tmp_path, app, monkeypatch):
 
 
 def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     folder = tmp_path / "out"
     folder.mkdir()
     instance.out_var.set(str(folder / "out.csv"))
@@ -245,12 +245,12 @@ def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
 
 
 def test_open_button_enabled_at_startup(app):
-    root, instance = app
+    _root, instance = app
     assert str(instance.open_btn.cget("state")) == "normal"
 
 
 def test_editing_output_path_clears_stale_last_output(tmp_path, app):
-    root, instance = app
+    _root, instance = app
     instance._last_output = str(tmp_path / "old" / "old.csv")
     instance.out_var.set(str(tmp_path / "new" / "new.csv"))
     assert getattr(instance, "_last_output", None) is None
