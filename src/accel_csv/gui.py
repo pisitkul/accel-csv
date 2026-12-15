@@ -175,6 +175,7 @@ class App:
         def progress(done, _total, failed=False):  # noqa: ARG001 - parse_many passes failed= by keyword
             self.root.after(0, lambda: self.progress.config(value=done))
 
+        # Worker thread: report any failure in the GUI instead of crashing the thread.
         try:
             fileset, report = parse_many(self.pdf_paths, progress=progress)
             merged = merge(fileset)
@@ -191,7 +192,6 @@ class App:
                 xlsx_path = out.rsplit(".", 1)[0] + ".xlsx"
                 write_xlsx(merged, xlsx_path, with_long_sheet=bool(self.long_var.get()))
                 extra.append(xlsx_path)
-        # Worker thread: report any failure in the GUI instead of crashing the thread.
         except Exception as exc:
             msg = str(exc)
             self.root.after(0, self._done_with_error, msg)

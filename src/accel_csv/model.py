@@ -36,9 +36,9 @@ def parse_many(paths, progress=None):
     report = {"files_ok": 0, "files_failed": 0, "errors": [], "warnings": []}
     total = len(paths)
     for index, path in enumerate(paths):
+        # Per-file robustness: one bad PDF must not stop the batch.
         try:
             result, warnings = parse_pdf(path)
-        # Per-file robustness: one bad PDF must not stop the batch.
         except Exception as exc:
             report["files_failed"] += 1
             report["errors"].append((os.path.basename(path), str(exc)))
