@@ -44,7 +44,10 @@ call python -m compileall -q src tests || goto :fail
 echo == pytest ==
 if defined BASETEMP echo pytest basetemp: "%BASETEMP%"
 if not exist reports mkdir reports
-call python -m pytest -q %PYTEST_BASE_ARG% --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html || goto :fail
+rem coverage วัดเฉพาะ accel_csv.parser + accel_csv.model แบบ branch coverage
+rem ไม่มี --cov=accel_csv.cli: CLI ถูกลบไปแล้ว (issue #34) ถ้ามี CLI ใหม่ต้องวัดด้วย coverage
+rem แบบ subprocess (เช่น COVERAGE_PROCESS_START) เพราะ subprocess ไม่ถูกนับใน coverage ปกติ
+call python -m pytest -q %PYTEST_BASE_ARG% --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-branch --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html || goto :fail
 echo.
 echo ALL GOOD - see reports\test_report.html and reports\coverage_html
 exit /b 0

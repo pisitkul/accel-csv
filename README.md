@@ -63,15 +63,34 @@ scripts\run_tests.bat
 ผลลัพธ์:
 - `reports/junit.xml` (JUnit XML)
 - `reports/test_report.html` (HTML รายงาน)
-- `reports/coverage_html/` (ผล coverage ของ `src/accel_csv/parser.py` + `src/accel_csv/model.py`)
+- `reports/coverage_html/` (branch coverage ของ `src/accel_csv/parser.py` + `src/accel_csv/model.py`)
 
 เทียบเท่ากับคำสั่ง manual:
 ```
 python -m ruff check .
 python -m ruff format --check .
 python -m compileall -q src tests
-python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
+python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-branch --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
+
+### Coverage baseline (วัดเมื่อ 2026-12-15, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
+
+ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
+64 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+
+| module | Stmts | Miss | Branch | BrPart | Cover |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `model.py` | 87 | 0 | 30 | 1 | 99% |
+| `parser.py` | 76 | 8 | 42 | 0 | 88% |
+| **TOTAL** | **163** | **8** | **72** | **1** | **94%** |
+
+ถ้ามี PDF fixture ครบ 24 ไฟล์ (93 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+
+- **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
+  ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 24 ไฟล์
+  และ skip = 0 ก่อน (หรือแยก job ที่รันกับ PDF จริง)
+- CLI (`src/accel_csv/cli.py` / `app.py`) ถูกถอดออกแล้วใน #34 จึงไม่มีการวัด coverage ของ CLI;
+  ถ้าเพิ่ม CLI กลับมาในอนาคตต้องวัดด้วย coverage แบบ subprocess (เช่น `COVERAGE_PROCESS_START`)
 
 ถ้าเครื่องเขียน temp ปกติไม่ได้ (เช่น sandbox ที่ `Temp\pytest-of-<user>` ถูกปฏิเสธสิทธิ์)
 ให้ส่งโฟลเดอร์ที่เขียนได้เป็น argument — สคริปต์จะเติม `--basetemp` ให้ pytest:
