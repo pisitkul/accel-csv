@@ -115,7 +115,7 @@ def test_clear_files_resets(app):
 def test_generate_without_files_shows_warning(app, monkeypatch):
     root, instance = app
     calls = []
-    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: calls.append(a))
     instance.generate()
     root.update()
     assert calls, "showwarning was not invoked"
@@ -129,11 +129,11 @@ def test_generate_existing_output_askyesno_false_aborts(app, tmp_path, monkeypat
         handle.write("old")
     instance.out_var.set(out)
     instance.set_files([GOLDEN])
-    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **k: False)
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *_a, **_k: False)
     instance.generate()
     root.update()
     assert instance.busy is False
-    with open(out, "r", encoding="utf-8") as handle:
+    with open(out, encoding="utf-8") as handle:
         assert handle.read() == "old"
 
 
@@ -181,7 +181,7 @@ def test_done_with_error_updates_state(app):
 
 
 def test_open_output_dir_uses_last_output(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     folder = tmp_path / "sub"
     folder.mkdir()
     instance._last_output = str(folder / "out.csv")
@@ -193,7 +193,7 @@ def test_open_output_dir_uses_last_output(tmp_path, app, monkeypatch):
 
 def test_open_output_dir_uses_output_entry_before_any_run(tmp_path, app, monkeypatch):
     """Regression: the button used to fall back to the project cwd."""
-    root, instance = app
+    _root, instance = app
     folder = tmp_path / "chosen"
     folder.mkdir()
     instance.out_var.set(str(folder / "out.csv"))
@@ -204,7 +204,7 @@ def test_open_output_dir_uses_output_entry_before_any_run(tmp_path, app, monkeyp
 
 
 def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     downloads = tmp_path / "dl"
     downloads.mkdir()
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(downloads))
@@ -217,11 +217,11 @@ def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
 
 
 def test_open_output_dir_warns_when_folder_missing(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     instance.out_var.set(str(tmp_path / "nope" / "out.csv"))
     warnings = []
     started = []
-    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: warnings.append(a))
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
     monkeypatch.setattr(gui.os, "startfile", lambda p: started.append(p))
     instance.open_output_dir()
     assert warnings, "missing folder should be reported to the user"
@@ -229,12 +229,12 @@ def test_open_output_dir_warns_when_folder_missing(tmp_path, app, monkeypatch):
 
 
 def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
-    root, instance = app
+    _root, instance = app
     folder = tmp_path / "out"
     folder.mkdir()
     instance.out_var.set(str(folder / "out.csv"))
     warnings = []
-    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: warnings.append(a))
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
 
     def boom(_path):
         raise OSError("no handler")
@@ -245,12 +245,12 @@ def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
 
 
 def test_open_button_enabled_at_startup(app):
-    root, instance = app
+    _root, instance = app
     assert str(instance.open_btn.cget("state")) == "normal"
 
 
 def test_editing_output_path_clears_stale_last_output(tmp_path, app):
-    root, instance = app
+    _root, instance = app
     instance._last_output = str(tmp_path / "old" / "old.csv")
     instance.out_var.set(str(tmp_path / "new" / "new.csv"))
     assert getattr(instance, "_last_output", None) is None
@@ -260,7 +260,7 @@ def test_main_starts_without_error(tmp_path, monkeypatch, tk_root):
     """Regression test: App(...) used to raise AttributeError at startup."""
     monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {}))
     _fresh_children(tk_root)
-    monkeypatch.setattr(gui.tk.Tk, "mainloop", lambda self: None)
+    monkeypatch.setattr(gui.tk.Tk, "mainloop", lambda _self: None)
 
     def factory():
         return tk_root

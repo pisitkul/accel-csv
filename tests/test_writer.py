@@ -19,7 +19,7 @@ def test_write_csv_utf8_sig(tmp_path):
     write_csv(["A", "B"], [["1", "2"]], str(out))
     raw = out.read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf")  # BOM = utf-8-sig
-    with open(out, "r", encoding="utf-8-sig", newline="") as fh:
+    with open(out, encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     assert rows == [["A", "B"], ["1", "2"]]
 
@@ -28,7 +28,7 @@ def test_write_long_csv(tmp_path):
     merged = {"CO6-010744": ["SPF1", "SPF2"]}
     out = tmp_path / "long.csv"
     write_long_csv(merged, str(out))
-    with open(out, "r", encoding="utf-8-sig", newline="") as fh:
+    with open(out, encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     assert rows == [["SKU", "SN"], ["CO6-010744", "SPF1"], ["CO6-010744", "SPF2"]]
 
@@ -38,7 +38,8 @@ def test_write_xlsx(tmp_path):
     merged = {"A": ["1", "2"], "B": ["9"]}
     out = tmp_path / "out.xlsx"
     write_xlsx(merged, str(out), with_long_sheet=True)
-    assert out.exists() and out.stat().st_size > 0
+    assert out.exists()
+    assert out.stat().st_size > 0
 
     from openpyxl import load_workbook
 
@@ -53,7 +54,7 @@ def test_write_csv_header_only(tmp_path):
     out = tmp_path / "out.csv"
     write_csv(["A", "B"], [], str(out))
     assert out.read_bytes().startswith(b"\xef\xbb\xbf")
-    with open(out, "r", encoding="utf-8-sig", newline="") as fh:
+    with open(out, encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     assert rows == [["A", "B"]]
 
@@ -62,7 +63,7 @@ def test_write_csv_overwrites_existing(tmp_path):
     out = tmp_path / "out.csv"
     write_csv(["A", "B"], [["1", "2"]], str(out))
     write_csv(["X"], [["9"]], str(out))
-    with open(out, "r", encoding="utf-8-sig", newline="") as fh:
+    with open(out, encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     assert rows == [["X"], ["9"]]
 

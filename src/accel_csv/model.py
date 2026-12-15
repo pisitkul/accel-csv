@@ -36,9 +36,10 @@ def parse_many(paths, progress=None):
     report = {"files_ok": 0, "files_failed": 0, "errors": [], "warnings": []}
     total = len(paths)
     for index, path in enumerate(paths):
+        # Per-file robustness: one bad PDF must not stop the batch.
         try:
             result, warnings = parse_pdf(path)
-        except Exception as exc:  # noqa: BLE001 - per-file robustness
+        except Exception as exc:
             report["files_failed"] += 1
             report["errors"].append((os.path.basename(path), str(exc)))
             if progress:
@@ -72,9 +73,7 @@ def build_matrix(merged):
     """Return (headers, rows) for the SKU x Serial matrix."""
     headers = list(merged.keys())
     nrows = max((len(v) for v in merged.values()), default=0)
-    rows = []
-    for i in range(nrows):
-        rows.append([merged[h][i] if i < len(merged[h]) else "" for h in headers])
+    rows = [[merged[h][i] if i < len(merged[h]) else "" for h in headers] for i in range(nrows)]
     return headers, rows
 
 

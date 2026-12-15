@@ -57,7 +57,7 @@ def test_golden_044_counts():
 
 
 @pytest.mark.parametrize(
-    "filename,expected_products,expected_serials",
+    ("filename", "expected_products", "expected_serials"),
     BASELINE,
     ids=[row[0] for row in BASELINE],
 )
