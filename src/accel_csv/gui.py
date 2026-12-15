@@ -172,7 +172,7 @@ class App:
         threading.Thread(target=self._run, args=(out,), daemon=True).start()
 
     def _run(self, out):
-        def progress(done, _total, failed=False):
+        def progress(done, _total, failed=False):  # noqa: ARG001 - parse_many passes failed= by keyword
             self.root.after(0, lambda: self.progress.config(value=done))
 
         try:
@@ -215,7 +215,7 @@ class App:
         self.status.config(text="เกิดข้อผิดพลาด", fg="red")
         self.log.insert(tk.END, msg + "\n")
 
-    def _done(self, ok, out, lines):
+    def _done(self, _ok, out, lines):
         self.busy = False
         self.go_btn.config(state=tk.NORMAL)
         self.progress.config(value=0)
