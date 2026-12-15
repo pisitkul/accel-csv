@@ -42,8 +42,11 @@ Product code อยู่ล่างสุดของหน้า แล้ว
 
 - unit: `tests/test_parser.py` สร้าง word ปลอมด้วย `word(x0, text, top=100.0)` จาก `tests/conftest.py`
   (ฟังก์ชันนี้คืน dict `{"x0", "top", "text"}`) — เขียนเคส layout ใหม่ได้โดยไม่ต้องมีไฟล์ PDF
-- integration: `tests/test_integration.py` ใช้ PDF จริง 24 ไฟล์ (golden 22 products / 43 serials,
-  merged 190 / 1487) — skip ถ้าไม่มี `tests/fixtures/TRB*.pdf`
+- integration: `tests/test_integration.py` ใช้ PDF จริง — จำนวนไฟล์ที่ต้องมีและตัวเลข baseline
+  (golden, merged, รายไฟล์) ดูที่ [`tests/fixtures/README.md`](../../../tests/fixtures/README.md) ที่เดียว
+  - ไม่มี `tests/fixtures/TRB*.pdf` เลย → `FIXTURES_PRESENT` (`tests/conftest.py`) เป็น `False`
+    → `pytestmark` skip ทั้ง module
+  - มีไฟล์แต่ไม่ครบชุดตาม README หรือไม่ตรง baseline → เทสต์รันแล้ว fail (ไม่ skip)
 - ก่อนแก้ parser ควรมีเคสที่ fail ก่อน (ทดสอบ red → green) และรัน `ruff check` + `pytest -q`
 
 ## กระบวนการ debug
