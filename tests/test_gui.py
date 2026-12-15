@@ -5,8 +5,10 @@ Tcl teardown that happens when many interpreters are created/destroyed in
 quick succession on Windows. Skipped automatically when no Tk is available.
 """
 
+import importlib.util
 import json
 import os
+from pathlib import Path
 
 import pytest
 from conftest import FIXTURES_PRESENT
@@ -14,6 +16,12 @@ from conftest import FIXTURES_PRESENT
 from accel_csv import gui
 
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "TRB018326080800044-Tranfer.pdf")
+TRB = "TRB018326070900302"
+
+
+def _skip_without_openpyxl():
+    if importlib.util.find_spec("openpyxl") is None:
+        pytest.skip("openpyxl is not installed")
 
 
 def _setup_root():
@@ -60,6 +68,54 @@ def app(tmp_path, monkeypatch, tk_root):
     _fresh_children(tk_root)
 
 
+def _install_fake_parse(monkeypatch, fileset=None, warnings=None):
+    calls = []
+
+    def fake_parse_many(paths, progress=None):
+        calls.append(list(paths))
+        if progress is not None:
+            progress(len(paths), len(paths), False)
+        result = fileset if fileset is not None else {"fake.pdf": {"SKU-A": ["SN1", "SN2"]}}
+        report = {
+            "files_ok": len(paths),
+            "files_failed": 0,
+            "errors": [],
+            "warnings": list(warnings or []),
+        }
+        return result, report
+
+    monkeypatch.setattr(gui, "parse_many", fake_parse_many)
+    return calls
+
+
+def _run_generate(root, instance, timeout_ms=5_000):
+    done = {}
+    pump_id = None
+
+    def watchdog():
+        done["timeout"] = True
+        root.quit()
+
+    def pump():
+        nonlocal pump_id
+        if instance.busy:
+            pump_id = root.after(20, pump)
+        else:
+            root.quit()
+
+    root.after(0, instance.generate)
+    pump_id = root.after(20, pump)
+    watchdog_id = root.after(timeout_ms, watchdog)
+    try:
+        root.mainloop()
+    finally:
+        root.after_cancel(watchdog_id)
+        if pump_id is not None:
+            root.after_cancel(pump_id)
+        root.withdraw()
+    assert not done.get("timeout", False), "generate() did not finish in time"
+
+
 def test_construction_zero_files_shows_count(app):
     root, instance = app
     root.update()
@@ -77,22 +133,69 @@ def test_construction_ignores_saved_last_files(tmp_path, monkeypatch, tk_root):
     assert instance.listbox.size() == 0
 
 
-def test_default_output_uses_saved_config_path(tmp_path, monkeypatch, tk_root):
-    monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {"output": str(tmp_path / "saved.csv")}))
+def test_default_output_dir_uses_saved_config_path(tmp_path, monkeypatch, tk_root):
+    saved = tmp_path / "saved"
+    saved.mkdir()
+    monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {"output_dir": str(saved)}))
     _fresh_children(tk_root)
     instance = gui.App(tk_root)
-    assert instance.out_var.get() == str(tmp_path / "saved.csv")
+    assert instance.out_dir_var.get() == str(saved)
 
 
-def test_default_output_falls_back_to_downloads(tmp_path, monkeypatch, tk_root):
+def test_default_output_dir_falls_back_to_downloads(tmp_path, monkeypatch, tk_root):
     monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {}))
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(tmp_path / "dl"))
     _fresh_children(tk_root)
     instance = gui.App(tk_root)
-    out = instance.out_var.get()
-    assert os.path.dirname(out) == str(tmp_path / "dl")
-    assert os.path.basename(out).startswith("accel_")
-    assert out.endswith(".csv")
+    assert instance.out_dir_var.get() == str(tmp_path / "dl")
+
+
+def test_old_config_keys_do_not_crash_and_fall_back(tmp_path, monkeypatch, tk_root):
+    monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {"output": r"C:\old\out.csv", "xlsx": 1}))
+    monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(tmp_path / "dl"))
+    _fresh_children(tk_root)
+    instance = gui.App(tk_root)
+    assert instance.out_dir_var.get() == str(tmp_path / "dl")
+    assert instance.format_var.get() == ""
+    assert instance.long_var.get() == 0
+
+
+def test_saved_format_and_long_are_restored(tmp_path, monkeypatch, tk_root):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    cfg = {"output_dir": str(folder), "format": "xlsx", "long": 1}
+    monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, cfg))
+    _fresh_children(tk_root)
+    instance = gui.App(tk_root)
+    assert instance.out_dir_var.get() == str(folder)
+    assert instance.format_var.get() == "xlsx"
+    assert instance.long_var.get() == 1
+
+
+def test_output_dir_entry_is_readonly_and_changes_only_via_dialog(tmp_path, app, monkeypatch):
+    _root, instance = app
+    chosen = tmp_path / "chosen"
+    chosen.mkdir()
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **_kwargs: str(chosen))
+
+    assert str(instance.out_dir_entry.cget("state")) == "readonly"
+    initial = instance.out_dir_var.get()
+    instance.out_dir_entry.insert(0, r"C:\typed")
+    assert instance.out_dir_var.get() == initial
+
+    instance.pick_output_dir()
+    assert instance.out_dir_var.get() == str(chosen)
+    assert instance.out_dir_entry.get() == str(chosen)
+
+
+def test_pick_output_dir_clears_stale_last_output(tmp_path, app, monkeypatch):
+    _root, instance = app
+    instance._last_output = str(tmp_path / "old" / "old.csv")
+    chosen = tmp_path / "new"
+    chosen.mkdir()
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **_kwargs: str(chosen))
+    instance.pick_output_dir()
+    assert getattr(instance, "_last_output", None) is None
 
 
 def test_set_files_dedups_and_updates_status(app):
@@ -122,51 +225,215 @@ def test_generate_without_files_shows_warning(app, monkeypatch):
     assert instance.busy is False
 
 
-def test_generate_existing_output_askyesno_false_aborts(app, tmp_path, monkeypatch):
-    root, instance = app
-    out = str(tmp_path / "existing.csv")
-    with open(out, "w", encoding="utf-8") as handle:
-        handle.write("old")
-    instance.out_var.set(out)
-    instance.set_files([GOLDEN])
-    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *_a, **_k: False)
+def test_generate_without_format_warns_and_does_not_parse(tmp_path, app, monkeypatch):
+    _root, instance = app
+    warnings = []
+    parse_calls = _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(tmp_path))
+    instance.format_var.set("")
     instance.generate()
-    root.update()
+    assert warnings
+    assert parse_calls == []
     assert instance.busy is False
-    with open(out, encoding="utf-8") as handle:
-        assert handle.read() == "old"
+
+
+@pytest.mark.parametrize("folder_kind", ["empty", "missing"])
+def test_generate_bad_output_dir_warns_and_does_not_parse(tmp_path, app, monkeypatch, folder_kind):
+    _root, instance = app
+    warnings = []
+    parse_calls = _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    instance.set_files(["fake.pdf"])
+    instance.format_var.set("csv")
+    instance.out_dir_var.set("" if folder_kind == "empty" else str(tmp_path / "nope"))
+    instance.generate()
+    assert warnings
+    assert parse_calls == []
+    assert instance.busy is False
+
+
+def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch, warnings=["parse warning"])
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [f"{TRB}.csv"]
+    expected = str(out_dir / f"{TRB}.csv")
+    assert instance._last_output == expected
+    assert instance.status.cget("text") == "สำเร็จ"
+    log = instance.log.get("1.0", "end")
+    assert expected in log
+    assert "WARN parse warning" in log
+    saved = json.loads(Path(gui.CONFIG_PATH).read_text(encoding="utf-8"))
+    assert saved["output_dir"] == str(out_dir)
+    assert saved["format"] == "csv"
+    assert saved["long"] == 0
+
+
+def test_generate_csv_with_long_writes_two_csv_only(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(1)
+
+    _run_generate(root, instance)
+
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [f"{TRB}.csv", f"{TRB}_long.csv"]
+    saved = json.loads(Path(gui.CONFIG_PATH).read_text(encoding="utf-8"))
+    assert saved["long"] == 1
+
+
+def test_generate_xlsx_only(tmp_path, app, monkeypatch):
+    _skip_without_openpyxl()
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("xlsx")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [f"{TRB}.xlsx"]
+    from openpyxl import load_workbook
+
+    wb = load_workbook(str(out_dir / f"{TRB}.xlsx"))
+    assert wb.sheetnames == ["Matrix"]
+
+
+def test_generate_xlsx_with_long_sheet_only(tmp_path, app, monkeypatch):
+    _skip_without_openpyxl()
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    existing = out_dir / f"{TRB}.xlsx"
+    existing.write_text("old", encoding="utf-8")
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("xlsx")
+    instance.long_var.set(1)
+
+    _run_generate(root, instance)
+
+    files = {p.name for p in out_dir.iterdir()}
+    assert files == {f"{TRB}.xlsx", f"{TRB}(1).xlsx"}
+    assert existing.read_text(encoding="utf-8") == "old"
+    from openpyxl import load_workbook
+
+    wb = load_workbook(str(out_dir / f"{TRB}(1).xlsx"))
+    assert wb.sheetnames == ["Matrix", "Long"]
+    assert instance._last_output == str(out_dir / f"{TRB}(1).xlsx")
+
+
+def test_generate_never_overwrites_existing_csv_or_long(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    existing_main = out_dir / f"{TRB}.csv"
+    existing_long = out_dir / f"{TRB}_long.csv"
+    existing_main.write_text("old-main", encoding="utf-8")
+    existing_long.write_text("old-long", encoding="utf-8")
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *_a, **_k: pytest.fail("must not ask to overwrite"))
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(1)
+
+    _run_generate(root, instance)
+
+    files = {p.name for p in out_dir.iterdir()}
+    assert files == {f"{TRB}.csv", f"{TRB}(1).csv", f"{TRB}(1)_long.csv", f"{TRB}_long.csv"}
+    assert existing_main.read_text(encoding="utf-8") == "old-main"
+    assert existing_long.read_text(encoding="utf-8") == "old-long"
+    assert instance._last_output == str(out_dir / f"{TRB}(1).csv")
+
+
+def test_generate_multiple_trb_names_file_and_logs_warning(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    trbs = {
+        "b.pdf": "TRB018326071700025",
+        "a.pdf": "TRB018326071600011",
+    }
+    monkeypatch.setattr(gui, "extract_trb", lambda path: trbs[path])
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["b.pdf", "a.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    expected_name = "merged_TRB018326071600011_TRB018326071700025.csv"
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [expected_name]
+    assert instance._last_output == str(out_dir / expected_name)
+    log = instance.log.get("1.0", "end")
+    assert "WARN" in log
+    assert "หลายเลข" in log
+
+
+def test_generate_missing_trb_falls_back_and_logs_warning(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: None)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["a.pdf", "b.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == ["merged_2files.csv"]
+    log = instance.log.get("1.0", "end")
+    assert "a.pdf" in log
+    assert "b.pdf" in log
 
 
 @pytest.mark.skipif(not FIXTURES_PRESENT, reason="PDF fixtures (TRB*.pdf) are kept local only")
 def test_generate_end_to_end_writes_csv(app, tmp_path):
     root, instance = app
-    out = str(tmp_path / "out.csv")
-    instance.out_var.set(out)
     instance.set_files([GOLDEN])
-    done = {}
+    instance.out_dir_var.set(str(tmp_path))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
 
-    def watchdog():
-        done["timeout"] = True
-        root.quit()
+    _run_generate(root, instance, timeout_ms=90_000)
 
-    def pump():
-        if instance.busy:
-            root.after(50, pump)
-        else:
-            root.quit()
-
-    root.after(0, instance.generate)
-    root.after(50, pump)
-    root.after(90_000, watchdog)
-    root.mainloop()
-    root.withdraw()
-
-    assert not done.get("timeout", False)
-    assert not instance.busy
-    assert os.path.exists(out)
+    expected = str(tmp_path / "TRB018326080800044.csv")
+    assert os.path.exists(expected)
     assert instance.status.cget("text") == "สำเร็จ"
     assert str(instance.open_btn.cget("state")) == "normal"
-    assert instance._last_output == out
+    assert instance._last_output == expected
     assert "เสร็จสิ้น" in instance.log.get("1.0", "end")
 
 
@@ -191,12 +458,11 @@ def test_open_output_dir_uses_last_output(tmp_path, app, monkeypatch):
     assert calls == [str(folder)]
 
 
-def test_open_output_dir_uses_output_entry_before_any_run(tmp_path, app, monkeypatch):
-    """Regression: the button used to fall back to the project cwd."""
+def test_open_output_dir_uses_output_dir_before_any_run(tmp_path, app, monkeypatch):
     _root, instance = app
     folder = tmp_path / "chosen"
     folder.mkdir()
-    instance.out_var.set(str(folder / "out.csv"))
+    instance.out_dir_var.set(str(folder))
     calls = []
     monkeypatch.setattr(gui.os, "startfile", lambda p: calls.append(p))
     instance.open_output_dir()
@@ -208,7 +474,7 @@ def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
     downloads = tmp_path / "dl"
     downloads.mkdir()
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(downloads))
-    instance.out_var.set("")
+    instance.out_dir_var.set("")
     calls = []
     monkeypatch.setattr(gui.os, "startfile", lambda p: calls.append(p))
     instance.open_output_dir()
@@ -218,7 +484,7 @@ def test_open_output_dir_falls_back_to_downloads(tmp_path, app, monkeypatch):
 
 def test_open_output_dir_warns_when_folder_missing(tmp_path, app, monkeypatch):
     _root, instance = app
-    instance.out_var.set(str(tmp_path / "nope" / "out.csv"))
+    instance.out_dir_var.set(str(tmp_path / "nope"))
     warnings = []
     started = []
     monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
@@ -232,7 +498,7 @@ def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
     _root, instance = app
     folder = tmp_path / "out"
     folder.mkdir()
-    instance.out_var.set(str(folder / "out.csv"))
+    instance.out_dir_var.set(str(folder))
     warnings = []
     monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
 
@@ -247,13 +513,6 @@ def test_open_output_dir_reports_startfile_failure(tmp_path, app, monkeypatch):
 def test_open_button_enabled_at_startup(app):
     _root, instance = app
     assert str(instance.open_btn.cget("state")) == "normal"
-
-
-def test_editing_output_path_clears_stale_last_output(tmp_path, app):
-    _root, instance = app
-    instance._last_output = str(tmp_path / "old" / "old.csv")
-    instance.out_var.set(str(tmp_path / "new" / "new.csv"))
-    assert getattr(instance, "_last_output", None) is None
 
 
 def test_main_starts_without_error(tmp_path, monkeypatch, tk_root):

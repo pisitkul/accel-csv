@@ -2,10 +2,36 @@
 
 import csv
 import os
+import re
 from collections import OrderedDict
 from datetime import datetime
 
 from .parser import parse_pdf
+
+TRB_RE = re.compile(r"\bTRB\d{15}\b")
+REQUEST_TRB_RE = re.compile(r"Request_No\.\s*(TRB\d{15})\b")
+
+
+def extract_trb_from_text(text):
+    """Return the Request_No. TRB number in text, or None."""
+    text = text or ""
+    match = REQUEST_TRB_RE.search(text)
+    if match:
+        return match.group(1)
+    match = TRB_RE.search(text)
+    return match.group(0) if match else None
+
+
+def extract_trb(path):
+    """Return the Request_No. TRB number from a PDF, or None."""
+    import pdfplumber
+
+    with pdfplumber.open(path) as pdf:
+        for page in pdf.pages:
+            trb = extract_trb_from_text(page.extract_text())
+            if trb:
+                return trb
+    return None
 
 
 def default_output_path(base_dir, now=None):
