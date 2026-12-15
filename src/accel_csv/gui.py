@@ -156,9 +156,8 @@ class App:
         if not out:
             out = default_output_path(get_downloads_dir())
             self.out_var.set(out)
-        if os.path.exists(out):
-            if not messagebox.askyesno("ยืนยัน", "ไฟล์ผลลัพธ์มีอยู่แล้ว จะทับไฟล์เดิมหรือไม่?"):
-                return
+        if os.path.exists(out) and not messagebox.askyesno("ยืนยัน", "ไฟล์ผลลัพธ์มีอยู่แล้ว จะทับไฟล์เดิมหรือไม่?"):
+            return
 
         self.busy = True
         self.go_btn.config(state=tk.DISABLED)
@@ -204,8 +203,7 @@ class App:
             "  รวมสินค้า (SKU): {}   รวม serial: {}".format(len(headers), n_serials),
             "  ไฟล์ผลลัพธ์: {}".format(out),
         ]
-        for extra_path in extra:
-            lines.append("  เพิ่มเติม: {}".format(extra_path))
+        lines.extend("  เพิ่มเติม: {}".format(extra_path) for extra_path in extra)
         for name, msg in report["errors"]:
             lines.append("  ERR {}: {}".format(name, msg))
         self.root.after(0, lambda: self._done(True, out, lines))

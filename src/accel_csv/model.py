@@ -73,9 +73,7 @@ def build_matrix(merged):
     """Return (headers, rows) for the SKU x Serial matrix."""
     headers = list(merged.keys())
     nrows = max((len(v) for v in merged.values()), default=0)
-    rows = []
-    for i in range(nrows):
-        rows.append([merged[h][i] if i < len(merged[h]) else "" for h in headers])
+    rows = [[merged[h][i] if i < len(merged[h]) else "" for h in headers] for i in range(nrows)]
     return headers, rows
 
 
