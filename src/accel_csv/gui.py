@@ -22,7 +22,7 @@ CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui_conf
 
 def load_config():
     try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as handle:
+        with open(CONFIG_PATH, encoding="utf-8") as handle:
             return json.load(handle)
     except Exception:
         return {}
@@ -109,7 +109,7 @@ class App:
             self.listbox.insert(tk.END, os.path.basename(path))
         status = getattr(self, "status", None)
         if status is not None:
-            status.config(text="{} ไฟล์".format(len(self.pdf_paths)))
+            status.config(text=f"{len(self.pdf_paths)} ไฟล์")
 
     def set_files(self, paths):
         seen = []
@@ -200,12 +200,12 @@ class App:
         lines = [
             "เสร็จสิ้น",
             "  ไฟล์อ่านสำเร็จ: {}  ไฟล์ล้มเหลว: {}".format(report["files_ok"], report["files_failed"]),
-            "  รวมสินค้า (SKU): {}   รวม serial: {}".format(len(headers), n_serials),
-            "  ไฟล์ผลลัพธ์: {}".format(out),
+            f"  รวมสินค้า (SKU): {len(headers)}   รวม serial: {n_serials}",
+            f"  ไฟล์ผลลัพธ์: {out}",
         ]
-        lines.extend("  เพิ่มเติม: {}".format(extra_path) for extra_path in extra)
+        lines.extend(f"  เพิ่มเติม: {extra_path}" for extra_path in extra)
         for name, msg in report["errors"]:
-            lines.append("  ERR {}: {}".format(name, msg))
+            lines.append(f"  ERR {name}: {msg}")
         self.root.after(0, lambda: self._done(True, out, lines))
 
     def _done_with_error(self, msg):
@@ -226,13 +226,13 @@ class App:
     def open_output_dir(self):
         folder = self._output_folder()
         if not os.path.isdir(folder):
-            messagebox.showwarning("ไม่พบโฟลเดอร์", "ไม่พบโฟลเดอร์นี้:\n{}".format(folder))
+            messagebox.showwarning("ไม่พบโฟลเดอร์", f"ไม่พบโฟลเดอร์นี้:\n{folder}")
             return
         try:
             os.startfile(folder)  # Windows only
         except Exception as exc:
             # Show the OS error instead of swallowing it.
-            messagebox.showwarning("เปิดโฟลเดอร์ไม่ได้", "{}\n{}".format(folder, exc))
+            messagebox.showwarning("เปิดโฟลเดอร์ไม่ได้", f"{folder}\n{exc}")
 
     def _output_folder(self):
         """Folder to open: the last written output, else the path box, else Downloads."""

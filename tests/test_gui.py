@@ -133,7 +133,7 @@ def test_generate_existing_output_askyesno_false_aborts(app, tmp_path, monkeypat
     instance.generate()
     root.update()
     assert instance.busy is False
-    with open(out, "r", encoding="utf-8") as handle:
+    with open(out, encoding="utf-8") as handle:
         assert handle.read() == "old"
 
 
