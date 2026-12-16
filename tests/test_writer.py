@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from accel_csv.model import write_csv, write_long_csv, write_xlsx
+from accel_csv.model import write_csv, write_xlsx
 
 
 def _skip_without_openpyxl():
@@ -24,27 +24,18 @@ def test_write_csv_utf8_sig(tmp_path):
     assert rows == [["A", "B"], ["1", "2"]]
 
 
-def test_write_long_csv(tmp_path):
-    merged = {"CO6-010744": ["SPF1", "SPF2"]}
-    out = tmp_path / "long.csv"
-    write_long_csv(merged, str(out))
-    with open(out, encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.reader(fh))
-    assert rows == [["SKU", "SN"], ["CO6-010744", "SPF1"], ["CO6-010744", "SPF2"]]
-
-
 def test_write_xlsx(tmp_path):
     _skip_without_openpyxl()
     merged = {"A": ["1", "2"], "B": ["9"]}
     out = tmp_path / "out.xlsx"
-    write_xlsx(merged, str(out), with_long_sheet=True)
+    write_xlsx(merged, str(out))
     assert out.exists()
     assert out.stat().st_size > 0
 
     from openpyxl import load_workbook
 
     wb = load_workbook(str(out))
-    assert wb.sheetnames == ["Matrix", "Long"]
+    assert wb.sheetnames == ["Matrix"]
     ws = wb["Matrix"]
     assert [c.value for c in ws[1]] == ["A", "B"]
     assert [c.value for c in ws[2]] == ["1", "9"]
@@ -66,18 +57,6 @@ def test_write_csv_overwrites_existing(tmp_path):
     with open(out, encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     assert rows == [["X"], ["9"]]
-
-
-def test_write_xlsx_without_long_sheet(tmp_path):
-    _skip_without_openpyxl()
-    merged = {"A": ["1"]}
-    out = tmp_path / "out.xlsx"
-    write_xlsx(merged, str(out), with_long_sheet=False)
-
-    from openpyxl import load_workbook
-
-    wb = load_workbook(str(out))
-    assert wb.sheetnames == ["Matrix"]
 
 
 def test_write_xlsx_without_openpyxl(tmp_path, monkeypatch):

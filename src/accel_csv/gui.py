@@ -19,7 +19,6 @@ from .model import (
     merge,
     parse_many,
     write_csv,
-    write_long_csv,
     write_xlsx,
 )
 
@@ -84,14 +83,6 @@ def config_format(cfg):
     return value if value in VALID_FORMATS else ""
 
 
-def config_long(cfg):
-    """Return saved long-list flag as 0 or 1."""
-    try:
-        return 1 if int(cfg.get("long", 0)) else 0
-    except (TypeError, ValueError):
-        return 0
-
-
 def _extract_trb_or_none(path):
     try:
         return extract_trb(path)
@@ -128,12 +119,8 @@ def build_base_name(paths, trb_map):
     return "merged_" + "_".join(found), warnings
 
 
-def resolve_output_paths(output_dir, base_name, fmt, with_long=False, exists=None):
-    """Return (main_path, long_path).
-
-    Adds (1), (2), ... before the extension until the target file(s) are free.
-    long_path is set only for CSV with long list; XLSX keeps Long as a sheet.
-    """
+def resolve_output_paths(output_dir, base_name, fmt, exists=None):
+    """Return the main output path, adding (1), (2), ... if it already exists."""
     if fmt not in VALID_FORMATS:
         raise ValueError(f"unsupported format: {fmt}")
     if exists is None:
@@ -144,9 +131,8 @@ def resolve_output_paths(output_dir, base_name, fmt, with_long=False, exists=Non
     while True:
         suffix = "" if index == 0 else f"({index})"
         main_path = os.path.join(output_dir, f"{base_name}{suffix}{ext}")
-        long_path = os.path.join(output_dir, f"{base_name}{suffix}_long.csv") if fmt == "csv" and with_long else None
-        if not exists(main_path) and (long_path is None or not exists(long_path)):
-            return main_path, long_path
+        if not exists(main_path):
+            return main_path
         index += 1
 
 
@@ -190,11 +176,6 @@ class App:
         tk.Radiobutton(fmtrow, text="Excel (.xlsx)", variable=self.format_var, value="xlsx").pack(
             side=tk.LEFT, padx=(6, 0)
         )
-
-        opts = tk.Frame(mid)
-        opts.pack(anchor="w", pady=(6, 0))
-        self.long_var = tk.IntVar(value=config_long(cfg))
-        tk.Checkbutton(opts, text="สร้างลิสต์ยาว (SKU, SN) เพิ่ม", variable=self.long_var).pack(side=tk.LEFT)
 
         runrow = tk.Frame(root, padx=10, pady=6)
         runrow.pack(fill=tk.X)
@@ -279,9 +260,9 @@ class App:
         self.log.delete("1.0", tk.END)
         self.status.config(text="กำลังประมวลผล...")
 
-        long_list = bool(self.long_var.get())
         cfg = load_config()
-        cfg.update({"output_dir": out_dir, "format": fmt, "long": 1 if long_list else 0})
+        cfg.update({"output_dir": out_dir, "format": fmt})
+        cfg.pop("long", None)
 
         def warn_config_save(detail):
             warning = f"บันทึก config ไม่สำเร็จ (การตั้งค่าจะไม่ถูกจำ):\n{detail}"
@@ -291,9 +272,9 @@ class App:
         save_config(cfg, on_error=warn_config_save)
 
         paths = list(self.pdf_paths)
-        threading.Thread(target=self._run, args=(paths, out_dir, fmt, long_list), daemon=True).start()
+        threading.Thread(target=self._run, args=(paths, out_dir, fmt), daemon=True).start()
 
-    def _run(self, paths, out_dir, fmt, long_list):
+    def _run(self, paths, out_dir, fmt):
         def progress(done, _total, failed=False):  # noqa: ARG001 - parse_many passes failed= by keyword
             self.root.after(0, lambda: self.progress.config(value=done))
 
@@ -301,21 +282,17 @@ class App:
         try:
             trb_map = {path: _extract_trb_or_none(path) for path in paths}
             base_name, naming_warnings = build_base_name(paths, trb_map)
-            main_path, long_path = resolve_output_paths(out_dir, base_name, fmt, with_long=long_list)
+            main_path = resolve_output_paths(out_dir, base_name, fmt)
 
             fileset, report = parse_many(paths, progress=progress)
             merged = merge(fileset)
             headers, rows = build_matrix(merged)
             n_serials = sum(len(v) for v in merged.values())
 
-            extra = []
             if fmt == "csv":
                 write_csv(headers, rows, main_path)
-                if long_list:
-                    write_long_csv(merged, long_path)
-                    extra.append(long_path)
             else:
-                write_xlsx(merged, main_path, with_long_sheet=long_list)
+                write_xlsx(merged, main_path)
         except Exception as exc:
             msg = str(exc)
             self.root.after(0, self._done_with_error, msg)
@@ -327,7 +304,6 @@ class App:
             f"  รวมสินค้า (SKU): {len(headers)}   รวม serial: {n_serials}",
             f"  ไฟล์ผลลัพธ์: {main_path}",
         ]
-        lines.extend(f"  เพิ่มเติม: {extra_path}" for extra_path in extra)
         lines.extend(f"  WARN {warning}" for warning in [*naming_warnings, *report["warnings"]])
         lines.extend(f"  ERR {name}: {msg}" for name, msg in report["errors"])
         self.root.after(0, lambda: self._done(True, main_path, lines))
