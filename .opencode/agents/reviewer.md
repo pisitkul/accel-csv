@@ -110,7 +110,7 @@ python -m pytest -q
 - `README.md` — วิธีใช้ GUI, จำนวนเทสต์, วิธี install
 - `tests/fixtures/README.md` — baseline และวิธีเตรียม PDF (ถ้าแตะตัวเลข/เงื่อนไข skip)
 - `CONTRIBUTING.md` — ถ้าเปลี่ยน gate/คำสั่ง/ขั้นตอน git
-- `pyproject.toml` / `requirements*.txt` — ถ้าเพิ่ม dependency ต้อง compatible กับ `requires-python` (3.9)
+- `pyproject.toml` / `requirements*.txt` — ถ้าเพิ่ม dependency ต้อง compatible กับ `requires-python` (3.12)
 
 ### 6. รูปแบบงาน (nit ถ้าเล็ก, must-have ถ้าทำให้ประวัติ/flow เพี้ยน)
 
