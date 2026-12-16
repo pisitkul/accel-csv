@@ -1,4 +1,6 @@
+import json
 import os
+import sys
 
 import pytest
 
@@ -27,9 +29,95 @@ def test_config_roundtrip(tmp_path, monkeypatch):
     assert loaded == {"output_dir": str(tmp_path), "format": "xlsx", "long": 1, "last_files": ["a.pdf"]}
 
 
+def test_default_config_path_is_in_user_config_dir():
+    expected = os.path.join(gui.user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
+    assert expected == gui.CONFIG_PATH
+    assert os.path.dirname(os.path.abspath(gui.CONFIG_PATH)) != os.path.dirname(os.path.abspath(gui.__file__))
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        assert appdata, "APPDATA must be set on Windows"
+        assert os.path.abspath(gui.CONFIG_PATH).startswith(os.path.abspath(appdata) + os.sep)
+
+
 def test_load_config_when_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "nope.json"))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(tmp_path / "legacy-nope.json"))
     assert gui.load_config() == {}
+
+
+def test_load_config_falls_back_to_legacy_when_new_missing(tmp_path, monkeypatch):
+    legacy = tmp_path / "legacy" / "gui_config.json"
+    legacy.parent.mkdir()
+    data = {"output_dir": str(tmp_path), "format": "xlsx", "long": 1}
+    legacy.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
+
+    assert gui.load_config() == data
+    assert legacy.exists(), "legacy config must not be deleted on read"
+
+
+def test_load_config_prefers_new_over_legacy(tmp_path, monkeypatch):
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text('{"format": "csv"}', encoding="utf-8")
+    new = tmp_path / "new" / "gui_config.json"
+    new.parent.mkdir()
+    new.write_text('{"format": "xlsx"}', encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
+
+    assert gui.load_config() == {"format": "xlsx"}
+
+
+def test_save_config_writes_new_path_and_preserves_legacy(tmp_path, monkeypatch):
+    legacy = tmp_path / "legacy.json"
+    legacy_text = '{"format": "csv", "long": 1}'
+    legacy.write_text(legacy_text, encoding="utf-8")
+    new = tmp_path / "new" / "nested" / "gui_config.json"
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
+
+    gui.save_config({"format": "xlsx", "long": 0})
+
+    assert json.loads(new.read_text(encoding="utf-8")) == {"format": "xlsx", "long": 0}
+    assert legacy.read_text(encoding="utf-8") == legacy_text
+    assert legacy.exists()
+
+
+def test_save_config_creates_missing_parent_directory(tmp_path, monkeypatch):
+    new = tmp_path / "a" / "b" / "gui_config.json"
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(tmp_path / "legacy-nope.json"))
+
+    gui.save_config({"format": "csv"})
+
+    assert new.exists()
+    assert json.loads(new.read_text(encoding="utf-8")) == {"format": "csv"}
+
+
+def test_save_config_does_not_raise_when_directory_cannot_be_created(tmp_path, monkeypatch):
+    new = tmp_path / "cannot" / "gui_config.json"
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+
+    def boom(_path, **_kwargs):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(gui.os, "makedirs", boom)
+    gui.save_config({"format": "csv"})  # must not raise
+    assert not new.exists()
+
+
+def test_legacy_config_with_old_keys_falls_back_without_crashing(tmp_path, monkeypatch):
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text(json.dumps({"output": r"C:\old\out.csv", "xlsx": 1}), encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
+    monkeypatch.setattr(gui, "get_downloads_dir", lambda: r"C:\Downloads")
+
+    loaded = gui.load_config()
+    assert gui.config_output_dir(loaded) == r"C:\Downloads"
+    assert gui.config_format(loaded) == ""
+    assert gui.config_long(loaded) == 0
 
 
 def test_load_config_ignores_non_dict_json(tmp_path, monkeypatch):

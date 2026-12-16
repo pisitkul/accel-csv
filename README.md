@@ -36,8 +36,14 @@
 - **กันชื่อซ้ำ**: ถ้ามีไฟล์ชื่อเดียวกันอยู่แล้วจะเติม `(1)`, `(2)`, ... ต่อท้ายชื่อฐาน
   (`<ชื่อฐาน>(1).csv`, `<ชื่อฐาน>(1).xlsx`, `<ชื่อฐาน>(1)_long.csv`)
   โดยไม่ถามยืนยันและไม่เขียนทับไฟล์เดิม รายงานจะแสดงพาธไฟล์ผลลัพธ์จริงหลัง resolve
-- **config**: บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`), `long` (0/1);
-  config เก่าที่มีคีย์ `output`/`xlsx` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
+- **config**: เก็บไว้ใน user config dir (ผ่าน `platformdirs`) เป็น
+  `accel-csv/gui_config.json` — Windows `%APPDATA%\accel-csv\gui_config.json`,
+  macOS `~/Library/Application Support/accel-csv/gui_config.json`,
+  Linux `$XDG_CONFIG_HOME/accel-csv/gui_config.json` (หรือ `~/.config/accel-csv/gui_config.json`)
+  โฟลเดอร์จะถูกสร้างอัตโนมัติเมื่อบันทึกครั้งแรก บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`),
+  `long` (0/1); config เก่าที่มีคีย์ `output`/`xlsx` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
+  ถ้ายังไม่มีไฟล์ที่ตำแหน่งใหม่แต่มี `gui_config.json` เก่าอยู่ข้าง `gui.py` จะอ่านไฟล์เก่าให้
+  (ไฟล์เก่าจะไม่ถูกลบ และการบันทึกครั้งถัดไปเขียนลงตำแหน่งใหม่เสมอ)
 
 หมายเหตุ: เปิดใหม่รายการไฟล์เริ่มว่าง (ไม่ค้างไฟล์เก่า)
 
@@ -51,7 +57,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~98 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~105 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -60,7 +66,7 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: ~98 passed / 29 skipped — มี PDF ครบ: ~127 passed
+- ไม่มี PDF: ~105 passed / 29 skipped — มี PDF ครบ: ~134 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
 - เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
@@ -94,7 +100,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-98 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+105 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -102,7 +108,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 | `parser.py` | 76 | 8 | 42 | 0 | 88% |
 | **TOTAL** | **181** | **8** | **78** | **1** | **94%** |
 
-ถ้ามี PDF fixture ครบ 24 ไฟล์ (127 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+ถ้ามี PDF fixture ครบ 24 ไฟล์ (134 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 24 ไฟล์
