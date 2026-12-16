@@ -1,0 +1,57 @@
+name: smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-gui-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-build.txt
+          pip install --no-deps -e .
+
+      - name: Smoke test source GUI
+        run: python scripts\smoke_test_gui.py --timeout 30 -- python -m trb_converter.gui
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        run: python scripts\build_installer.py
+
+      - name: Install silently (per-user)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/installer/TRBConverter-Setup-*.exe | Select-Object -First 1
+          if (-not $setup) { throw "installer not found" }
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "installer exited with code $($proc.ExitCode)" }
+
+      - name: Smoke test installed exe
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\TRB Converter\TRBConverter.exe'
+          if (-not (Test-Path $exe)) { throw "installed exe not found: $exe" }
+          python scripts\smoke_test_gui.py --timeout 45 -- $exe
+
+      - name: Uninstall silently
+        if: always()
+        shell: pwsh
+        run: |
+          $uninstaller = Join-Path $env:LOCALAPPDATA 'Programs\TRB Converter\unins000.exe'
+          if (Test-Path $uninstaller) {
+            $proc = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "uninstaller exited with code $($proc.ExitCode)" }
+          }

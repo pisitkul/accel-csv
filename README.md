@@ -49,6 +49,23 @@ Workflow `.github/workflows/release.yml` จะ build บน `windows-latest` �
 (ต้องตรงกับ `__version__`) แล้วแนบ installer เข้า GitHub Release; รันแบบ manual ผ่าน
 `workflow_dispatch` จะได้ artifact `windows-installer` โดยไม่สร้าง release
 
+## Smoke test GUI / exe (optional)
+
+ไม่รันใน PR gate — ใช้ตรวจ startup/packaging ก่อนปล่อยรุ่นบน Windows (stdlib เท่านั้น ไม่เพิ่ม dependency):
+
+```bat
+python scripts\smoke_test_gui.py --timeout 30 -- python -m trb_converter.gui
+python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.exe
+```
+
+สคริปต์จะเปิด process, รอ top-level window ที่ title มี `PDF -> SKU x Serial CSV / XLSX`
+(เปลี่ยนได้ด้วย `--title`), ส่ง `WM_CLOSE`, แล้วรอปิดจนจบ — exit 0 เมื่อปิดสะอาด
+ถ้าไม่มีหน้าต่างหรือปิดไม่สำเร็จจะ fail พร้อมบอก timeout/หน้าต่างที่เห็น
+
+หรือรัน workflow `smoke` แบบ manual (`workflow_dispatch`) ซึ่งจะ build installer,
+ติดตั้ง silent แบบ per-user, smoke test source GUI + `TRBConverter.exe` ที่ติดตั้งแล้ว,
+แล้วถอนการติดตั้งให้อัตโนมัติ
+
 ## วิธีใช้
 
 ### GUI
@@ -109,7 +126,7 @@ Workflow `.github/workflows/release.yml` จะ build บน `windows-latest` �
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~151 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~171 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -118,8 +135,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 151 passed / 37 skipped — มี core 31 ไฟล์: 187 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 188 passed
+- ไม่มี PDF: 171 passed / 37 skipped — มี core 31 ไฟล์: 207 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 208 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -157,7 +174,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-151 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
+171 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -165,8 +182,8 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
 | **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (187 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 188 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (207 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 208 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
@@ -229,6 +246,7 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - `packaging/trb_converter.spec` — PyInstaller onedir (`TRBConverter.exe`)
 - `packaging/installer.iss` — Inno Setup per-user installer
 - `scripts/build_installer.py` — build payload + installer ในคำสั่งเดียว
+- `scripts/smoke_test_gui.py` — smoke test เปิด GUI/exe รอหน้าต่างแล้วปิด (optional)
 - `requirements-build.txt` — build dependency (PyInstaller)
 - `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`;
   ส่วนเกินแบบ optional ดูใน `tests/fixtures_extra/` — วิธีเตรียมและกติกาดู
@@ -238,6 +256,7 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry point, config ของ ruff/pytest
 - `.github/workflows/tests.yml` — CI: รัน test gate อัตโนมัติเมื่อ push/PR
 - `.github/workflows/release.yml` — CI: build Windows installer เมื่อ push tag `v*`/manual
+- `.github/workflows/smoke.yml` — CI: manual smoke test source GUI + installed exe (ไม่ใช่ PR gate)
 
 ## License
 MIT — ดูรายละเอียดใน [LICENSE](LICENSE)
