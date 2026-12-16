@@ -17,6 +17,21 @@ MIN_SERIAL_LEN = 4
 CODE_X0_MIN, CODE_X0_MAX = 40.0, 68.0
 SERIAL_X0_MIN = 85.0
 SERIAL_MARKER_X0_MIN, SERIAL_MARKER_X0_MAX = 55.0, 75.0
+HEADER_PRODUCT_X0_MIN, HEADER_PRODUCT_X0_MAX = 50.0, 70.0
+HEADER_CODE_X0_MIN, HEADER_CODE_X0_MAX = 85.0, 115.0
+HEADER_LINE_TOLERANCE = 3.0
+
+
+def _is_table_header(items):
+    """Return True for the repeated ``No. Product Code ... Status`` header row."""
+    has_product = False
+    has_code = False
+    for x0, text in items:
+        if HEADER_PRODUCT_X0_MIN <= x0 <= HEADER_PRODUCT_X0_MAX and text == "Product":
+            has_product = True
+        elif HEADER_CODE_X0_MIN <= x0 <= HEADER_CODE_X0_MAX and text == "Code":
+            has_code = True
+    return has_product and has_code
 
 
 def _dedup_keep_order(seq):
@@ -33,11 +48,13 @@ def _clean_token(text):
     return text.rstrip(",").lstrip(":").strip()
 
 
-def parse_page_words(words):
+def parse_page_words(words, state=None):
     """Parse the words of one PDF page.
 
     words: a list of dicts with the keys ``x0``, ``top`` and ``text`` (as
     returned by pdfplumber ``page.extract_words()``).
+    state: optional dict carried across pages so an open product/serial
+    collection continues onto the next page.
 
     Returns (OrderedDict product_code -> [serial, ...], warnings).
     """
@@ -49,11 +66,20 @@ def parse_page_words(words):
         key = round(w["top"], 1)
         lines.setdefault(key, []).append((w["x0"], w["text"]))
 
-    current_product = None
-    collecting = False
+    if state is None:
+        state = {}
+    current_product = state.get("current_product")
+    collecting = state.get("collecting", False)
+    header_top = None
 
-    for _top, items in sorted(lines.items()):
+    for top, items in sorted(lines.items()):
         items.sort(key=lambda it: it[0])
+
+        if _is_table_header(items):
+            header_top = top
+            continue
+        if header_top is not None and top - header_top <= HEADER_LINE_TOLERANCE:
+            continue
 
         anchor = None
         for x0, text in items:
@@ -90,11 +116,14 @@ def parse_page_words(words):
             continue
 
         if tokens:
-            result[current_product].extend(tokens)
+            result.setdefault(current_product, []).extend(tokens)
         elif not marker:
             # Marker-only line keeps the collector open so a wrapped serial
             # list starting on the next line is still captured.
             collecting = False
+
+    state["current_product"] = current_product
+    state["collecting"] = collecting
 
     for product in result:
         result[product] = _dedup_keep_order(result[product])
@@ -110,10 +139,11 @@ def parse_pdf(path):
     import pdfplumber
 
     result = OrderedDict()
+    state = {}
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
             words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
-            page_result, _ = parse_page_words(words)
+            page_result, _ = parse_page_words(words, state)
             for product, serials in page_result.items():
                 result.setdefault(product, []).extend(serials)
 
