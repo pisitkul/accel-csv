@@ -109,6 +109,17 @@ def test_save_config_does_not_raise_when_directory_cannot_be_created(tmp_path, m
     assert len(errors[0]) > len(f"{new}: ")
 
 
+def test_save_config_ignores_errors_raised_by_on_error(tmp_path, monkeypatch):
+    blocker = tmp_path / "cannot"
+    blocker.write_text("file blocks the directory", encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(blocker / "gui_config.json"))
+
+    def boom(_detail):
+        raise RuntimeError("callback failed")
+
+    assert gui.save_config({"format": "csv"}, on_error=boom) is False
+
+
 def test_save_config_returns_false_when_file_cannot_be_opened(tmp_path, monkeypatch):
     new = tmp_path / "as_dir"
     new.mkdir()

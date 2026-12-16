@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
@@ -54,7 +55,8 @@ def save_config(cfg, *, on_error: Callable[[str], None] | None = None) -> bool:
             json.dump(cfg, handle, ensure_ascii=False, indent=2)
     except Exception as exc:
         if on_error is not None:
-            on_error(f"{CONFIG_PATH}: {exc}")
+            with contextlib.suppress(Exception):
+                on_error(f"{CONFIG_PATH}: {exc}")
         return False
     return True
 
@@ -283,7 +285,7 @@ class App:
 
         def warn_config_save(detail):
             warning = f"บันทึก config ไม่สำเร็จ (การตั้งค่าจะไม่ถูกจำ):\n{detail}"
-            self.log.insert(tk.END, f"WARN {warning}\n")
+            self.log.insert(tk.END, f"  WARN บันทึก config ไม่สำเร็จ: {detail}\n")
             messagebox.showwarning("บันทึก config ไม่สำเร็จ", warning)
 
         save_config(cfg, on_error=warn_config_save)
