@@ -1,9 +1,13 @@
 """tkinter GUI: pick PDFs -> generate a SKU x Serial CSV or XLSX."""
 
+from __future__ import annotations
+
+import contextlib
 import json
 import os
 import threading
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import filedialog, messagebox, ttk
 
 from platformdirs import user_config_dir
@@ -43,14 +47,18 @@ def load_config():
     return data if isinstance(data, dict) else {}
 
 
-def save_config(cfg):
+def save_config(cfg, *, on_error: Callable[[str], None] | None = None) -> bool:
     try:
         parent = os.path.dirname(os.path.abspath(CONFIG_PATH))
         os.makedirs(parent, exist_ok=True)
         with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
             json.dump(cfg, handle, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except Exception as exc:
+        if on_error is not None:
+            with contextlib.suppress(Exception):
+                on_error(f"{CONFIG_PATH}: {exc}")
+        return False
+    return True
 
 
 def scan_pdf_files(path):
@@ -274,7 +282,13 @@ class App:
         long_list = bool(self.long_var.get())
         cfg = load_config()
         cfg.update({"output_dir": out_dir, "format": fmt, "long": 1 if long_list else 0})
-        save_config(cfg)
+
+        def warn_config_save(detail):
+            warning = f"บันทึก config ไม่สำเร็จ (การตั้งค่าจะไม่ถูกจำ):\n{detail}"
+            self.log.insert(tk.END, f"  WARN บันทึก config ไม่สำเร็จ: {detail}\n")
+            messagebox.showwarning("บันทึก config ไม่สำเร็จ", warning)
+
+        save_config(cfg, on_error=warn_config_save)
 
         paths = list(self.pdf_paths)
         threading.Thread(target=self._run, args=(paths, out_dir, fmt, long_list), daemon=True).start()

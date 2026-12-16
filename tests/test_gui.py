@@ -281,6 +281,65 @@ def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):
     assert saved["long"] == 0
 
 
+def test_generate_warns_when_config_save_fails_and_still_generates(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    blocker = tmp_path / "blocked"
+    blocker.write_text("not a directory", encoding="utf-8")
+    blocked_cfg = str(blocker / "gui_config.json")
+    monkeypatch.setattr(gui, "CONFIG_PATH", blocked_cfg)
+    detail_errors = []
+    assert gui.save_config({"format": "csv"}, on_error=detail_errors.append) is False
+    raw_detail = detail_errors[0]
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [f"{TRB}.csv"]
+    assert instance.status.cget("text") == "สำเร็จ"
+    assert warnings, "config save failure must show a warning popup"
+    popup_text = "\n".join(str(arg) for arg in warnings[0])
+    assert raw_detail in popup_text
+    log = instance.log.get("1.0", "end")
+    assert "  WARN บันทึก config ไม่สำเร็จ" in log
+    assert raw_detail in log
+
+
+def test_generate_warns_on_every_failed_config_save(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    blocker = tmp_path / "blocked"
+    blocker.write_text("not a directory", encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(blocker / "gui_config.json"))
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+    _run_generate(root, instance)
+
+    assert len(warnings) == 2
+    log = instance.log.get("1.0", "end")
+    assert log.count("  WARN บันทึก config ไม่สำเร็จ") == 1
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [f"{TRB}(1).csv", f"{TRB}.csv"]
+
+
 def test_generate_csv_with_long_writes_two_csv_only(tmp_path, app, monkeypatch):
     root, instance = app
     _install_fake_parse(monkeypatch)
