@@ -24,7 +24,7 @@ def test_scan_pdf_files_filters(tmp_path):
 def test_config_roundtrip(tmp_path, monkeypatch):
     cfg_file = str(tmp_path / "cfg.json")
     monkeypatch.setattr(gui, "CONFIG_PATH", cfg_file)
-    gui.save_config({"output_dir": str(tmp_path), "format": "xlsx", "long": 1, "last_files": ["a.pdf"]})
+    assert gui.save_config({"output_dir": str(tmp_path), "format": "xlsx", "long": 1, "last_files": ["a.pdf"]}) is True
     loaded = gui.load_config()
     assert loaded == {"output_dir": str(tmp_path), "format": "xlsx", "long": 1, "last_files": ["a.pdf"]}
 
@@ -77,7 +77,7 @@ def test_save_config_writes_new_path_and_preserves_legacy(tmp_path, monkeypatch)
     monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
 
-    gui.save_config({"format": "xlsx", "long": 0})
+    assert gui.save_config({"format": "xlsx", "long": 0}) is True
 
     assert json.loads(new.read_text(encoding="utf-8")) == {"format": "xlsx", "long": 0}
     assert legacy.read_text(encoding="utf-8") == legacy_text
@@ -89,22 +89,37 @@ def test_save_config_creates_missing_parent_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(tmp_path / "legacy-nope.json"))
 
-    gui.save_config({"format": "csv"})
+    assert gui.save_config({"format": "csv"}) is True
 
     assert new.exists()
     assert json.loads(new.read_text(encoding="utf-8")) == {"format": "csv"}
 
 
 def test_save_config_does_not_raise_when_directory_cannot_be_created(tmp_path, monkeypatch):
-    new = tmp_path / "cannot" / "gui_config.json"
+    blocker = tmp_path / "cannot"
+    blocker.write_text("file blocks the directory", encoding="utf-8")
+    new = blocker / "gui_config.json"
     monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    errors = []
 
-    def boom(_path, **_kwargs):
-        raise OSError("read-only")
-
-    monkeypatch.setattr(gui.os, "makedirs", boom)
-    gui.save_config({"format": "csv"})  # must not raise
+    assert gui.save_config({"format": "csv"}, on_error=errors.append) is False
     assert not new.exists()
+    assert len(errors) == 1
+    assert errors[0].startswith(f"{new}: ")
+    assert len(errors[0]) > len(f"{new}: ")
+
+
+def test_save_config_returns_false_when_file_cannot_be_opened(tmp_path, monkeypatch):
+    new = tmp_path / "as_dir"
+    new.mkdir()
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    errors = []
+
+    assert gui.save_config({"format": "csv"}, on_error=errors.append) is False
+    assert len(errors) == 1
+    assert errors[0].startswith(f"{new}: ")
+    assert len(errors[0]) > len(f"{new}: ")
+    assert gui.save_config({"format": "csv"}) is False
 
 
 def test_legacy_config_with_old_keys_falls_back_without_crashing(tmp_path, monkeypatch):
