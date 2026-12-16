@@ -59,7 +59,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~115 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~121 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -68,7 +68,7 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: ~115 passed / 29 skipped — มี PDF ครบ: ~144 passed
+- ไม่มี PDF: ~121 passed / 29 skipped — มี PDF ครบ: ~150 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
 - เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
@@ -79,8 +79,9 @@ python -m pytest -q
   เปิด App จริง, ช่องโฟลเดอร์ read-only เปลี่ยนผ่าน dialog, บังคับเลือกรูปแบบ,
   เขียน CSV/XLSX ตามที่เลือก, กันชื่อซ้ำด้วย `(1)`/`(2)` โดยไม่ถามทับ,
   รัน generate() จนจบผ่าน mainloop() จริง (worker thread จริง), error path ของ generate
-  (สถานะผิดพลาด, ปุ่มกลับมาใช้ได้, `_last_output` ไม่ถูกตั้ง), progress ต่อไฟล์
-  และเรียก main() ยืนยันเปิดได้ไม่ crash — ถ้าเครื่องไม่มี display/Tcl จะ skip ทั้งไฟล์อัตโนมัติ
+  (สถานะผิดพลาด, ปุ่มกลับมาใช้ได้, `_last_output` ไม่ถูกตั้ง), progress ต่อไฟล์,
+  เลือกไฟล์/โฟลเดอร์ผ่าน dialog (เลือก + ยกเลิก), กัน generate ซ้ำขณะ busy,
+  และเรียก main()/รันโมดูลเป็น `__main__` ยืนยันเปิดได้ไม่ crash — ถ้าเครื่องไม่มี display/Tcl จะ skip ทั้งไฟล์อัตโนมัติ
 
 ## คุณภาพโค้ด + รายงานเทสต์
 รันทั้งหมดทีเดียว (lint -> compileall -> pytest พร้อม gen report):
@@ -103,7 +104,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-115 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+121 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -111,7 +112,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 | `parser.py` | 76 | 8 | 42 | 0 | 88% |
 | **TOTAL** | **181** | **8** | **78** | **1** | **94%** |
 
-ถ้ามี PDF fixture ครบ 24 ไฟล์ (144 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+ถ้ามี PDF fixture ครบ 24 ไฟล์ (150 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 24 ไฟล์

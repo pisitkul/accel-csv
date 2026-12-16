@@ -8,8 +8,11 @@ quick succession on Windows. Skipped automatically when no Tk is available.
 import importlib.util
 import json
 import os
+import runpy
+import warnings
 from pathlib import Path
 
+import platformdirs
 import pytest
 from conftest import FIXTURES_PRESENT
 
@@ -213,6 +216,111 @@ def test_clear_files_resets(app):
     root.update()
     assert instance.status.cget("text") == "0 ไฟล์"
     assert instance.listbox.size() == 0
+
+
+def test_pick_files_appends_and_dedups_selection(tmp_path, app, monkeypatch):
+    root, instance = app
+    first = str(tmp_path / "first.pdf")
+    second = str(tmp_path / "second.pdf")
+    instance.set_files([first])
+    dialog_calls = []
+
+    def fake_dialog(**kwargs):
+        dialog_calls.append(kwargs)
+        return (first, second)
+
+    monkeypatch.setattr(gui.filedialog, "askopenfilenames", fake_dialog)
+    instance.pick_files()
+    root.update()
+
+    assert dialog_calls
+    assert dialog_calls[0]["title"] == "เลือกไฟล์ PDF"
+    assert instance.pdf_paths == [first, second]
+    assert instance.status.cget("text") == "2 ไฟล์"
+    assert instance.listbox.size() == 2
+
+
+def test_pick_files_cancel_keeps_existing(app, monkeypatch):
+    root, instance = app
+    instance.set_files(["keep.pdf"])
+    monkeypatch.setattr(gui.filedialog, "askopenfilenames", lambda **_kwargs: ())
+    instance.pick_files()
+    root.update()
+
+    assert instance.pdf_paths == ["keep.pdf"]
+    assert instance.status.cget("text") == "1 ไฟล์"
+
+
+def test_pick_folder_appends_scanned_pdfs(tmp_path, app, monkeypatch):
+    root, instance = app
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    scanned = [str(folder / "TRB002.pdf"), str(folder / "TRB001.pdf")]
+    instance.set_files(["keep.pdf"])
+    seen = []
+
+    def fake_scan(path):
+        seen.append(path)
+        return list(scanned)
+
+    monkeypatch.setattr(gui, "scan_pdf_files", fake_scan)
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **_kwargs: str(folder))
+    instance.pick_folder()
+    root.update()
+
+    assert seen == [str(folder)]
+    assert instance.pdf_paths == ["keep.pdf", *scanned]
+    assert instance.status.cget("text") == "3 ไฟล์"
+    assert instance.listbox.size() == 3
+
+
+def test_pick_folder_cancel_skips_scan_and_keeps_existing(app, monkeypatch):
+    root, instance = app
+    instance.set_files(["keep.pdf"])
+    scanned = []
+    monkeypatch.setattr(gui, "scan_pdf_files", lambda path: scanned.append(path) or [])
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **_kwargs: "")
+    instance.pick_folder()
+    root.update()
+
+    assert scanned == []
+    assert instance.pdf_paths == ["keep.pdf"]
+    assert instance.status.cget("text") == "1 ไฟล์"
+
+
+def test_generate_while_busy_returns_without_starting_or_changing_state(tmp_path, app, monkeypatch):
+    _root, instance = app
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+    status_before = instance.status.cget("text")
+    log_before = instance.log.get("1.0", "end-1c")
+    progress_before = instance.progress.cget("value")
+    instance.busy = True
+
+    parse_calls = _install_fake_parse(monkeypatch)
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    monkeypatch.setattr(gui, "save_config", lambda *_a, **_k: pytest.fail("must not save config while busy"))
+
+    def unexpected_thread(*_args, **_kwargs):
+        pytest.fail("generate() must not start a worker thread while busy")
+
+    monkeypatch.setattr(gui.threading, "Thread", unexpected_thread)
+
+    instance.generate()
+
+    assert instance.busy is True
+    assert str(instance.go_btn.cget("state")) == "normal"
+    assert instance.status.cget("text") == status_before
+    assert instance.log.get("1.0", "end-1c") == log_before
+    assert instance.progress.cget("value") == progress_before
+    assert warnings == []
+    assert parse_calls == []
+    assert json.loads(Path(gui.CONFIG_PATH).read_text(encoding="utf-8")) == {}
 
 
 def test_generate_without_files_shows_warning(app, monkeypatch):
@@ -775,3 +883,19 @@ def test_main_starts_without_error(tmp_path, monkeypatch, tk_root):
     monkeypatch.setattr(gui.tk, "Tk", factory)
     gui.main()  # App(tk_root) + mainloop(no-op) side; must not raise
     assert tk_root is not None  # main() reached the mainloop without raising
+
+
+def test_running_module_as_main_calls_main(tmp_path, monkeypatch, tk_root):
+    mainloop_calls = []
+    monkeypatch.setattr(platformdirs, "user_config_dir", lambda *_args, **_kwargs: str(tmp_path / "config"))
+    monkeypatch.setattr(gui.tk.Tk, "mainloop", lambda _self: mainloop_calls.append("mainloop"))
+    monkeypatch.setattr(gui.tk, "Tk", lambda: tk_root)
+    _fresh_children(tk_root)
+
+    with warnings.catch_warnings():
+        # runpy warns because accel_csv.gui is already imported by this test module.
+        warnings.simplefilter("ignore", RuntimeWarning)
+        runpy.run_module("accel_csv.gui", run_name="__main__")
+
+    assert mainloop_calls == ["mainloop"]
+    _fresh_children(tk_root)
