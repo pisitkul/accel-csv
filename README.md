@@ -6,7 +6,7 @@
 (คอลัมน์ = Product Code / SKU, แถว = Serial ตามคอลัมน์ของสินค้านั้น) — ไม่มีคอลัมน์ order
 
 ## ความต้องการ
-- Python 3.9+ (ทดสอบกับ 3.12)
+- Python 3.12+ (testing และ CI ใช้ 3.12)
 - `pip install -e .` (ติดตั้งแพ็กเกจ `accel_csv` + pdfplumber + openpyxl ตาม `pyproject.toml`)
   - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m accel_csv.gui`
   - ต้องการ dev tools ด้วย: `pip install -e ".[dev]"`
@@ -141,13 +141,13 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 ส่วน dependency ของ dependency (coverage, pytest-metadata, pluggy, jinja2, packaging)
 ยังขยับได้ตามที่ pip resolve ถ้าจะ pin พวกนี้เพิ่ม ต้องเช็ค `Requires-Python` ด้วย
 เช่น `coverage` 7.11 ขึ้นไปต้องการ Python 3.10 และ 7.17 ขึ้นไปต้องการ 3.11
-ดังนั้นบน Python 3.9 (ตามที่โปรเจกต์ประกาศ) pip จะ resolve ได้สูงสุดที่ 7.10.7
+ดังนั้น floor ของโปรเจกต์คือ Python 3.12 (ตาม `pyproject.toml`) จึงไม่ติดข้อจำกัดเหล่านี้
 
 เวลาจะอัปเดต:
 
 1. `pip install -U ruff pytest pytest-cov pytest-html` บนเครื่อง dev
-2. เช็คว่า version ใหม่ยังรองรับ Python 3.9 ตาม `pyproject.toml` หรือไม่ — ถ้าเป็น major
-   bump ที่ทิ้ง 3.9 ให้แยก PR (แก้ `requires-python` พร้อมกัน ไม่ใช่แอบ bump เงียบ ๆ)
+2. เช็คว่า version ใหม่ยังรองรับ Python 3.12 ตาม `pyproject.toml` หรือไม่ — ถ้าเป็น major
+   bump ที่ทิ้ง 3.12 ให้แยก PR (แก้ `requires-python` พร้อมกัน ไม่ใช่แอบ bump เงียบ ๆ)
 3. `python -m pip show ruff pytest pytest-cov pytest-html`
    แล้วแก้เลขใน `requirements-dev.txt` และ `pyproject.toml` (`[project.optional-dependencies]`)
    ให้ตรงกัน (แก้ด้วยมือ ไม่ใช้ `pip freeze` เพราะจะติดตัวที่ไม่ได้ตั้งใจ)
