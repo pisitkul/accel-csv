@@ -43,8 +43,10 @@ Product code อยู่ล่างสุดของหน้า แล้ว
 กรอง table header ที่ซ้ำทุกหน้า (รวม `Barcode` ที่ top ต่างเล็กน้อย) ไม่ให้เป็น serial ปลอม
 ห้ามขยาย threshold ให้กว้างขึ้นเรื่อย ๆ เพราะจะกลืนข้อความอื่นเข้ามาเป็น serial
 
-fixture จริง 2 ไฟล์มี layout นี้: `TRB018326071700025-Tranfer.pdf` (50→53 serials)
-และ `TRB018326080800010-Tranfer (3).pdf` (154→174); รวมทั้งชุด 1487→1510
+fixture จริงในชุด core 31 ไฟล์มี layout นี้หลายไฟล์ เช่น `TRB018326071700025-Tranfer.pdf`
+(50→53 serials), `TRB018326080800010-Tranfer (3).pdf` (154→174) และอีก 7 ไฟล์ที่คัดเข้า core
+จาก extended corpus (`TRB...080900004`, `081500011`, `082500030`, `082700161`, `091100199`,
+`102400035 (1)`, `111200031`); รวม core 31 ไฟล์ 190→207 products / 1510→2378 serials
 
 ## เทสต์
 
@@ -55,6 +57,11 @@ fixture จริง 2 ไฟล์มี layout นี้: `TRB018326071700025-
   - ไม่มี `tests/fixtures/TRB*.pdf` เลย → `FIXTURES_PRESENT` (`tests/conftest.py`) เป็น `False`
     → `pytestmark` skip ทั้ง module
   - มีไฟล์แต่ไม่ครบชุดตาม README หรือไม่ตรง baseline → เทสต์รันแล้ว fail (ไม่ skip)
+- extended corpus (optional): `tests/fixtures_extra/` เก็บ PDF ที่ไม่อยู่ใน core 31 ไฟล์
+  (ไม่ commit, gitignore) — `tests/test_fixtures_extra.py` skip ถ้าไม่มีไฟล์หรือไม่ได้ตั้ง
+  `RUN_EXTENDED_FIXTURES=1`; เมื่อสั่งรันจะเทียบ products/serials กับ
+  `tests/fixtures_extra_baseline.json`; กติกาการคัดไฟล์เข้า core
+  และการอัปเดต baseline ดู [`tests/fixtures/README.md`](../../../tests/fixtures/README.md)
 - ก่อนแก้ parser ควรมีเคสที่ fail ก่อน (ทดสอบ red → green) และรัน `ruff check` + `pytest -q`
 
 ## กระบวนการ debug

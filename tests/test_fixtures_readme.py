@@ -5,7 +5,7 @@ from test_integration import BASELINE
 
 README = pathlib.Path(__file__).resolve().parent / "fixtures" / "README.md"
 
-# Rows of the 24-file baseline table: | 1 | `TRB....pdf` | 31 | 135 |
+# Rows of the 31-file baseline table: | 1 | `TRB....pdf` | 31 | 135 |
 BASELINE_ROW_RE = re.compile(
     r"^\|\s*\d+\s*\|\s*`([^`]+\.pdf)`\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*$",
     re.MULTILINE,

@@ -11,7 +11,8 @@ pytestmark = pytest.mark.skipif(not FIXTURES_PRESENT, reason="PDF fixtures (TRB*
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 
 # (filename, product_count, serial_count) measured from real parse on 2026-12-16
-# after carrying product/serial collection state across pages.
+# after carrying product/serial collection state across pages. Core set = original
+# 24 fixtures + 7 cross-page cases selected from the extended corpus.
 BASELINE = [
     ("TRB018326070900302-Tranfer.pdf", 31, 135),
     ("TRB018326071000009-Tranfer.pdf", 15, 38),
@@ -37,6 +38,13 @@ BASELINE = [
     ("TRB018326080800010-Tranfer (4).pdf", 4, 7),
     ("TRB018326080800010-Tranfer.pdf", 17, 95),
     ("TRB018326080800044-Tranfer.pdf", 22, 43),
+    ("TRB018326080900004-Tranfer.pdf", 63, 257),
+    ("TRB018326081500011-Tranfer.pdf", 23, 87),
+    ("TRB018326082500030-Tranfer.pdf", 15, 73),
+    ("TRB018326082700161-Tranfer.pdf", 14, 70),
+    ("TRB018326091100199-Tranfer.pdf", 19, 119),
+    ("TRB018326102400035-Tranfer (1).pdf", 24, 126),
+    ("TRB018326111200031-Tranfer.pdf", 18, 136),
 ]
 
 GOLDEN_PDF = os.path.join(FIXTURES, "TRB018326080800044-Tranfer.pdf")
@@ -44,7 +52,7 @@ GOLDEN_PDF = os.path.join(FIXTURES, "TRB018326080800044-Tranfer.pdf")
 
 def test_all_fixtures_present():
     paths = sorted(glob.glob(os.path.join(FIXTURES, "TRB*.pdf")))
-    assert len(paths) == 24
+    assert len(paths) == 31
 
 
 def test_golden_044_counts():
@@ -74,12 +82,12 @@ def test_baseline_per_file(filename, expected_products, expected_serials):
 def test_full_fixture_batch_counts():
     paths = sorted(glob.glob(os.path.join(FIXTURES, "TRB*.pdf")))
     fileset, report = parse_many(paths)
-    assert report["files_ok"] == 24
+    assert report["files_ok"] == 31
     assert report["files_failed"] == 0
     merged = merge(fileset)
     headers, _ = build_matrix(merged)
-    assert len(headers) == 190
-    assert sum(len(v) for v in merged.values()) == 1510
+    assert len(headers) == 207
+    assert sum(len(v) for v in merged.values()) == 2378
 
 
 def test_multi_part_series_dedup():

@@ -54,11 +54,20 @@
 
 ## เทส
 ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
-(`tests/fixtures/*.pdf`) โฟลเดอร์ `tests/fixtures/` ใน repo มีแค่ README
+(`tests/fixtures/*.pdf`, `tests/fixtures_extra/*.pdf`) โฟลเดอร์ `tests/fixtures/` และ
+`tests/fixtures_extra/` ใน repo จึงมีแค่ README/ baseline JSON ไม่มี PDF
+
+การแบ่งชุด PDF:
+- **core 31 ไฟล์** ใน `tests/fixtures/` — ชุดอ้างอิงหลัก (24 ไฟล์เดิม + 7 ไฟล์ cross-page
+  ที่คัดจากชุดขยาย) ใช้กับ integration/GUI end-to-end
+- **extended corpus 63 ไฟล์** ใน `tests/fixtures_extra/` — ชุดสำรองสำหรับดูเคสเพิ่มเติมแบบ
+  optional; `tests/test_fixtures_extra.py` จะ skip อัตโนมัติถ้าไม่มีไฟล์ในโฟลเดอร์นั้น
+  หรือถ้าไม่ได้ตั้ง `RUN_EXTENDED_FIXTURES=1` — เมื่อสั่งรัน จะเทียบกับ
+  `tests/fixtures_extra_baseline.json`
 
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
-**ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
+**ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
 บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~130 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
@@ -68,9 +77,11 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: ~130 passed / 29 skipped — มี PDF ครบ: 159 passed
+- ไม่มี PDF: 130 passed / 37 skipped — มี core 31 ไฟล์: 166 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 167 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
-- ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
+- ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
+  และ extended corpus)
 - เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
 - CI รัน 2 job: `test` (ติดตั้ง `requirements.txt` ตามปกติ) และ `without-openpyxl`
   (ถอน `openpyxl` แล้วรัน suite ทั้งชุด — เทสต์ที่ต้องใช้ openpyxl จะ skip
@@ -105,7 +116,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-130 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+130 passed / 37 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -113,10 +124,11 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
 | **TOTAL** | **204** | **0** | **90** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 24 ไฟล์ (159 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (166 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 167 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
-  ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 24 ไฟล์
+  ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
   และ skip = 0 ก่อน (หรือแยก job ที่รันกับ PDF จริง)
 - CLI (`src/accel_csv/cli.py` / `app.py`) ถูกถอดออกแล้วใน #34 จึงไม่มีการวัด coverage ของ CLI;
   ถ้าเพิ่ม CLI กลับมาในอนาคตต้องวัดด้วย coverage แบบ subprocess (เช่น `COVERAGE_PROCESS_START`)
@@ -172,8 +184,9 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - `src/accel_csv/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
 - `src/accel_csv/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx / long list
 - `src/accel_csv/gui.py` — Desktop GUI (tkinter) (`python -m accel_csv.gui`, entry point `accel-csv-gui`)
-- `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`
-  — วิธีเตรียมดู [`tests/fixtures/README.md`](tests/fixtures/README.md))
+- `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`;
+  ส่วนเกินแบบ optional ดูใน `tests/fixtures_extra/` — วิธีเตรียมและกติกาดู
+  [`tests/fixtures/README.md`](tests/fixtures/README.md))
 - `scripts/run_tests.bat` — lint + compileall + pytest พร้อม gen รายงาน
 - `scripts/run_gui.bat` — เปิด GUI (ดับเบิ้ลคลิกได้)
 - `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry point, config ของ ruff/pytest
