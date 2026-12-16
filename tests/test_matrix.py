@@ -1,8 +1,8 @@
 import os
 from datetime import datetime
 
-import accel_csv.model as model
-from accel_csv.model import (
+import trb_converter.model as model
+from trb_converter.model import (
     build_matrix,
     default_output_path,
     merge,

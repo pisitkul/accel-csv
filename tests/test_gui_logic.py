@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from accel_csv import gui
-from accel_csv.model import (
+from trb_converter import gui
+from trb_converter.model import (
     default_output_path,
     extract_trb,
     extract_trb_from_text,
@@ -30,7 +30,7 @@ def test_config_roundtrip(tmp_path, monkeypatch):
 
 
 def test_default_config_path_is_in_user_config_dir():
-    expected = os.path.join(gui.user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
+    expected = os.path.join(gui.user_config_dir("trb-converter", appauthor=False, roaming=True), "gui_config.json")
     assert expected == gui.CONFIG_PATH
     assert os.path.dirname(os.path.abspath(gui.CONFIG_PATH)) != os.path.dirname(os.path.abspath(gui.__file__))
     if sys.platform == "win32":
@@ -39,8 +39,15 @@ def test_default_config_path_is_in_user_config_dir():
         assert os.path.abspath(gui.CONFIG_PATH).startswith(os.path.abspath(appdata) + os.sep)
 
 
+def test_previous_config_path_points_to_legacy_appdata_dir():
+    expected = os.path.join(gui.user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
+    assert expected == gui.PREVIOUS_CONFIG_PATH
+    assert os.path.abspath(gui.PREVIOUS_CONFIG_PATH) != os.path.abspath(gui.CONFIG_PATH)
+
+
 def test_load_config_when_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "nope.json"))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(tmp_path / "previous-nope.json"))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(tmp_path / "legacy-nope.json"))
     assert gui.load_config() == {}
 
@@ -51,10 +58,36 @@ def test_load_config_falls_back_to_legacy_when_new_missing(tmp_path, monkeypatch
     data = {"output_dir": str(tmp_path), "format": "xlsx", "long": 1}
     legacy.write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(tmp_path / "previous-nope.json"))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
 
     assert gui.load_config() == data
     assert legacy.exists(), "legacy config must not be deleted on read"
+
+
+def test_load_config_falls_back_to_previous_appdata_when_new_missing(tmp_path, monkeypatch):
+    previous = tmp_path / "previous" / "gui_config.json"
+    previous.parent.mkdir()
+    data = {"output_dir": str(tmp_path), "format": "xlsx"}
+    previous.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(previous))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(tmp_path / "legacy-nope.json"))
+
+    assert gui.load_config() == data
+    assert previous.exists(), "previous config must not be deleted on read"
+
+
+def test_load_config_prefers_previous_appdata_over_package_legacy(tmp_path, monkeypatch):
+    previous = tmp_path / "previous.json"
+    previous.write_text('{"format": "xlsx"}', encoding="utf-8")
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text('{"format": "csv"}', encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(previous))
+    monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
+
+    assert gui.load_config() == {"format": "xlsx"}
 
 
 def test_config_loads_without_long_and_ignores_stale_long_key(tmp_path, monkeypatch):
@@ -68,12 +101,15 @@ def test_config_loads_without_long_and_ignores_stale_long_key(tmp_path, monkeypa
 
 
 def test_load_config_prefers_new_over_legacy(tmp_path, monkeypatch):
+    previous = tmp_path / "previous.json"
+    previous.write_text('{"format": "csv"}', encoding="utf-8")
     legacy = tmp_path / "legacy.json"
     legacy.write_text('{"format": "csv"}', encoding="utf-8")
     new = tmp_path / "new" / "gui_config.json"
     new.parent.mkdir()
     new.write_text('{"format": "xlsx"}', encoding="utf-8")
     monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(previous))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
 
     assert gui.load_config() == {"format": "xlsx"}
@@ -92,6 +128,20 @@ def test_save_config_writes_new_path_and_preserves_legacy(tmp_path, monkeypatch)
     assert json.loads(new.read_text(encoding="utf-8")) == {"format": "xlsx"}
     assert legacy.read_text(encoding="utf-8") == legacy_text
     assert legacy.exists()
+
+
+def test_save_config_writes_new_path_and_preserves_previous_appdata(tmp_path, monkeypatch):
+    previous = tmp_path / "previous.json"
+    previous_text = '{"format": "csv"}'
+    previous.write_text(previous_text, encoding="utf-8")
+    new = tmp_path / "new" / "gui_config.json"
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(previous))
+
+    assert gui.save_config({"format": "xlsx"}) is True
+
+    assert json.loads(new.read_text(encoding="utf-8")) == {"format": "xlsx"}
+    assert previous.read_text(encoding="utf-8") == previous_text
 
 
 def test_save_config_creates_missing_parent_directory(tmp_path, monkeypatch):
@@ -147,6 +197,7 @@ def test_legacy_config_with_old_keys_falls_back_without_crashing(tmp_path, monke
     legacy = tmp_path / "legacy.json"
     legacy.write_text(json.dumps({"output": r"C:\old\out.csv", "xlsx": 1}), encoding="utf-8")
     monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
+    monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(tmp_path / "previous-nope.json"))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: r"C:\Downloads")
 

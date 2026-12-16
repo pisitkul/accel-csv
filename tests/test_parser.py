@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from conftest import word
 
-from accel_csv.parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words, parse_pdf
+from trb_converter.parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words, parse_pdf
 
 
 def anchor_row(top, num, code):
