@@ -57,6 +57,9 @@
 (`tests/fixtures/*.pdf`, `tests/fixtures_extra/*.pdf`) โฟลเดอร์ `tests/fixtures/` และ
 `tests/fixtures_extra/` ใน repo จึงมีแค่ README/ baseline JSON ไม่มี PDF
 
+ลิงก์ไฟล์ PDF ชุดเทสต์ (core + extended): https://drive.google.com/drive/folders/1Tjk6v2V9Kw6L_0GdsYR1uc3JzNFQRDf6
+— ต้อง login Google Drive ก่อน; ถ้าเปิดแล้วไม่มีสิทธิ์ ให้ขอสิทธิ์จากเจ้าของ repo
+
 การแบ่งชุด PDF:
 - **core 31 ไฟล์** ใน `tests/fixtures/` — ชุดอ้างอิงหลัก (24 ไฟล์เดิม + 7 ไฟล์ cross-page
   ที่คัดจากชุดขยาย) ใช้กับ integration/GUI end-to-end
