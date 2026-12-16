@@ -197,7 +197,7 @@ def test_parse_many_plain_pdf_reports_not_transfer(monkeypatch):
 def test_parse_many_continues_after_preflight_error(monkeypatch):
     def fake_preflight(path):
         if path == "bad.pdf":
-            return "password", "bad.pdf: ไฟล์ถูกเข้ารหัสหรือต้องรหัสผ่าน"
+            return "corrupt", "bad.pdf: ไฟล์เสียหรืออ่านไม่ได้ (ไฟล์ว่าง)"
         return None
 
     monkeypatch.setattr(model, "preflight_pdf", fake_preflight)
@@ -206,7 +206,7 @@ def test_parse_many_continues_after_preflight_error(monkeypatch):
     assert list(fileset) == ["ok.pdf"]
     assert report["files_ok"] == 1
     assert report["files_failed"] == 1
-    assert report["errors"] == [("bad.pdf", "ไฟล์ถูกเข้ารหัสหรือต้องรหัสผ่าน")]
+    assert report["errors"] == [("bad.pdf", "ไฟล์เสียหรืออ่านไม่ได้ (ไฟล์ว่าง)")]
 
 
 def test_looks_like_transfer_pdf_detects_markers(monkeypatch):
@@ -229,6 +229,10 @@ def test_looks_like_transfer_pdf_detects_markers(monkeypatch):
 
     monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["hello"]))
     assert model._looks_like_transfer_pdf("x.pdf") is False
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["TRB"]))
+    assert model._looks_like_transfer_pdf("x.pdf") is False
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["TRB018326070900302"]))
+    assert model._looks_like_transfer_pdf("x.pdf") is True
     monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["Request_No. TRB018326070900302"]))
     assert model._looks_like_transfer_pdf("x.pdf") is True
 

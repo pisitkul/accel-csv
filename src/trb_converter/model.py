@@ -10,7 +10,7 @@ from .parser import parse_pdf
 
 TRB_RE = re.compile(r"\bTRB\d{15}\b")
 REQUEST_TRB_RE = re.compile(r"Request_No\.\s*(TRB\d{15})\b")
-TRANSFER_MARKERS = ("TRB", "Request_No.", "Product Code", "Serial", "ใบโอน")
+TRANSFER_MARKERS = ("Request_No.", "Product Code", "Serial", "ใบโอน")
 
 FILE_ERROR_MESSAGES = {
     "corrupt": "ไฟล์เสียหรืออ่านไม่ได้",
@@ -53,7 +53,7 @@ def preflight_pdf(path):
         import pdfplumber
         from pdfminer.pdfdocument import PDFEncryptionError
     except Exception:
-        return "corrupt", format_file_error(name, "corrupt")
+        return "corrupt", format_file_error(name, "corrupt", "อ่านไลบรารี PDF ไม่สำเร็จ")
 
     try:
         with pdfplumber.open(path) as pdf:
@@ -73,7 +73,7 @@ def _looks_like_transfer_pdf(path):
         with pdfplumber.open(path) as pdf:
             for page in pdf.pages:
                 text = page.extract_text() or ""
-                if any(marker in text for marker in TRANSFER_MARKERS):
+                if TRB_RE.search(text) or any(marker in text for marker in TRANSFER_MARKERS):
                     return True
     except Exception:
         return False
@@ -120,9 +120,16 @@ def get_downloads_dir():
     return os.getcwd()
 
 
-def _record_file_error(report, path, code):
+def _record_file_error(report, path, code, message=None):
     report["files_failed"] += 1
-    report["errors"].append((os.path.basename(path), FILE_ERROR_MESSAGES[code]))
+    name = os.path.basename(path)
+    if message is not None:
+        prefix = f"{name}: "
+        if message.startswith(prefix):
+            message = message[len(prefix) :]
+    else:
+        message = FILE_ERROR_MESSAGES[code]
+    report["errors"].append((name, message))
 
 
 def parse_many(paths, progress=None):
@@ -140,8 +147,8 @@ def parse_many(paths, progress=None):
         failed = False
         problem = preflight_pdf(path)
         if problem is not None:
-            code, _message = problem
-            _record_file_error(report, path, code)
+            code, message = problem
+            _record_file_error(report, path, code, message)
             failed = True
         else:
             try:
