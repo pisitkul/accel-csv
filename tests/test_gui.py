@@ -613,8 +613,8 @@ def test_generate_reports_progress_per_file(tmp_path, app, monkeypatch):
 
     assert updates[0] == {"value": 0, "maximum": len(files)}
     values = [update["value"] for update in updates if "value" in update]
-    assert all(done in values for done in (1, 2, 3))
-    assert values[-1] == 0
+    # Worker queues each progress tick in order before _done resets to 0.
+    assert values == [0, 1, 2, 3, 0]
     assert instance.status.cget("text") == "สำเร็จ"
 
 
