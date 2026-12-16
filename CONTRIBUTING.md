@@ -96,7 +96,12 @@ main                  ← release เท่านั้น (merge จาก deve
 3. `git tag vX.Y.Z` ที่ commit บน `main` แล้ว push tag
    — tag ต้องตรงกับ `__version__` ใน `src/trb_converter/__init__.py`; workflow
    `.github/workflows/release.yml` จะ build `TRBConverter-Setup-X.Y.Z.exe` และแนบเข้า GitHub Release
-4. ตรวจว่า CI บน `main` เขียว, release workflow สำเร็จ, ดาวน์โหลด artifact/installer ได้
+4. รัน smoke test แบบ optional ก่อน/หลัง release (ไม่ใช่ PR gate) — อย่างน้อย
+   `python scripts\smoke_test_gui.py --timeout 30 -- python -m trb_converter.gui`
+   และถ้ามี payload: `python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.exe`
+   หรือ trigger workflow `smoke` (`workflow_dispatch`) ซึ่ง build installer, ติดตั้ง silent,
+   smoke test ทั้ง source GUI และ exe ที่ติดตั้ง แล้วถอนการติดตั้ง
+5. ตรวจว่า CI บน `main` เขียว, release workflow สำเร็จ, ดาวน์โหลด artifact/installer ได้
    และดาวน์โหลด report ได้
 
 ## Definition of Done (ใช้ร่วมกับเกณฑ์เสร็จใน issue)
