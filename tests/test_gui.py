@@ -218,10 +218,12 @@ def test_clear_files_resets(app):
 def test_generate_without_files_shows_warning(app, monkeypatch):
     root, instance = app
     calls = []
+    parse_calls = _install_fake_parse(monkeypatch)
     monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: calls.append(a))
     instance.generate()
     root.update()
     assert calls, "showwarning was not invoked"
+    assert parse_calls == []
     assert instance.busy is False
 
 
@@ -256,7 +258,7 @@ def test_generate_bad_output_dir_warns_and_does_not_parse(tmp_path, app, monkeyp
 
 def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):
     root, instance = app
-    _install_fake_parse(monkeypatch, warnings=["parse warning"])
+    parse_calls = _install_fake_parse(monkeypatch, warnings=["parse warning"])
     monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
     out_dir = tmp_path / "out"
     out_dir.mkdir()
@@ -267,9 +269,11 @@ def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):
 
     _run_generate(root, instance)
 
+    assert parse_calls == [["fake.pdf"]]
     files = sorted(p.name for p in out_dir.iterdir())
     assert files == [f"{TRB}.csv"]
     expected = str(out_dir / f"{TRB}.csv")
+    assert "SKU-A" in Path(expected).read_text(encoding="utf-8-sig")
     assert instance._last_output == expected
     assert instance.status.cget("text") == "สำเร็จ"
     log = instance.log.get("1.0", "end")
@@ -476,6 +480,191 @@ def test_generate_missing_trb_falls_back_and_logs_warning(tmp_path, app, monkeyp
     log = instance.log.get("1.0", "end")
     assert "a.pdf" in log
     assert "b.pdf" in log
+
+
+def test_generate_csv_with_long_invokes_csv_writers_only(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    calls = []
+
+    def record_csv(headers, rows, path):
+        calls.append(("csv", headers, rows, path))
+
+    def record_long(merged, path):
+        calls.append(("long", dict(merged), path))
+
+    def unexpected_xlsx(*_args, **_kwargs):
+        pytest.fail("write_xlsx must not be called for CSV output")
+
+    monkeypatch.setattr(gui, "write_csv", record_csv)
+    monkeypatch.setattr(gui, "write_long_csv", record_long)
+    monkeypatch.setattr(gui, "write_xlsx", unexpected_xlsx)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(1)
+
+    _run_generate(root, instance)
+
+    main_path = str(out_dir / f"{TRB}.csv")
+    long_path = str(out_dir / f"{TRB}_long.csv")
+    assert [call[0] for call in calls] == ["csv", "long"]
+    assert calls[0][1:] == (["SKU-A"], [["SN1"], ["SN2"]], main_path)
+    assert calls[1][1:] == ({"SKU-A": ["SN1", "SN2"]}, long_path)
+    assert list(out_dir.iterdir()) == []
+    assert instance._last_output == main_path
+
+
+def test_generate_xlsx_with_long_calls_write_xlsx_with_sheet_flag(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    calls = []
+
+    def record_xlsx(merged, path, **kwargs):
+        calls.append((dict(merged), path, kwargs))
+
+    def unexpected_csv(*_args, **_kwargs):
+        pytest.fail("CSV writers must not be called for XLSX output")
+
+    monkeypatch.setattr(gui, "write_csv", unexpected_csv)
+    monkeypatch.setattr(gui, "write_long_csv", unexpected_csv)
+    monkeypatch.setattr(gui, "write_xlsx", record_xlsx)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("xlsx")
+    instance.long_var.set(1)
+
+    _run_generate(root, instance)
+
+    expected_path = str(out_dir / f"{TRB}.xlsx")
+    assert calls == [({"SKU-A": ["SN1", "SN2"]}, expected_path, {"with_long_sheet": True})]
+    assert list(out_dir.iterdir()) == []
+    assert instance._last_output == expected_path
+
+
+def test_generate_parse_error_reports_state_and_keeps_open_usable(tmp_path, app, monkeypatch):
+    root, instance = app
+
+    def failing_parse(*_args, **_kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(gui, "parse_many", failing_parse)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+    opened = []
+    monkeypatch.setattr(gui.os, "startfile", lambda path: opened.append(path))
+
+    _run_generate(root, instance)
+
+    assert instance.status.cget("text") == "เกิดข้อผิดพลาด"
+    assert str(instance.go_btn.cget("state")) == "normal"
+    assert str(instance.open_btn.cget("state")) == "normal"
+    assert getattr(instance, "_last_output", None) is None
+    assert "boom" in instance.log.get("1.0", "end")
+    assert list(out_dir.iterdir()) == []
+    instance.open_output_dir()
+    assert opened == [str(out_dir)]
+
+
+def test_generate_reports_progress_per_file(tmp_path, app, monkeypatch):
+    root, instance = app
+    files = ["a.pdf", "b.pdf", "c.pdf"]
+
+    def fake_parse(paths_arg, progress=None):
+        assert list(paths_arg) == files
+        for done in range(1, len(paths_arg) + 1):
+            progress(done, len(paths_arg), False)
+        return {"a.pdf": {"SKU-A": ["SN1"]}}, {
+            "files_ok": len(paths_arg),
+            "files_failed": 0,
+            "errors": [],
+            "warnings": [],
+        }
+
+    monkeypatch.setattr(gui, "parse_many", fake_parse)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    updates = []
+    original_config = instance.progress.config
+
+    def record_config(*args, **kwargs):
+        updates.append(dict(kwargs))
+        return original_config(*args, **kwargs)
+
+    monkeypatch.setattr(instance.progress, "config", record_config)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(files)
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    assert updates[0] == {"value": 0, "maximum": len(files)}
+    values = [update["value"] for update in updates if "value" in update]
+    assert all(done in values for done in (1, 2, 3))
+    assert values[-1] == 0
+    assert instance.status.cget("text") == "สำเร็จ"
+
+
+def test_generate_uses_second_collision_suffix(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    base_csv = out_dir / f"{TRB}.csv"
+    one_csv = out_dir / f"{TRB}(1).csv"
+    base_csv.write_text("old-0", encoding="utf-8")
+    one_csv.write_text("old-1", encoding="utf-8")
+    instance.set_files(["fake.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    files = {p.name for p in out_dir.iterdir()}
+    assert files == {f"{TRB}.csv", f"{TRB}(1).csv", f"{TRB}(2).csv"}
+    assert base_csv.read_text(encoding="utf-8") == "old-0"
+    assert one_csv.read_text(encoding="utf-8") == "old-1"
+    assert instance._last_output == str(out_dir / f"{TRB}(2).csv")
+
+
+def test_generate_extract_trb_failure_falls_back_to_pdf_name(tmp_path, app, monkeypatch):
+    root, instance = app
+    _install_fake_parse(monkeypatch)
+
+    def failing_extract(_path):
+        raise OSError("unreadable")
+
+    monkeypatch.setattr(gui, "extract_trb", failing_extract)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["TRB001-Tranfer.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+    instance.long_var.set(0)
+
+    _run_generate(root, instance)
+
+    expected = str(out_dir / "TRB001-Tranfer.csv")
+    assert sorted(p.name for p in out_dir.iterdir()) == ["TRB001-Tranfer.csv"]
+    assert instance._last_output == expected
+    log = instance.log.get("1.0", "end")
+    assert "ไม่พบเลข TRB" in log
+    assert "TRB001-Tranfer.pdf" in log
 
 
 @pytest.mark.skipif(not FIXTURES_PRESENT, reason="PDF fixtures (TRB*.pdf) are kept local only")
