@@ -122,9 +122,9 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `model.py` | 105 | 0 | 36 | 1 | 99% |
+| `model.py` | 90 | 0 | 26 | 1 | 99% |
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
-| **TOTAL** | **204** | **0** | **90** | **1** | **99%** |
+| **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
 
 ถ้ามี PDF fixture ครบ 31 ไฟล์ (163 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
 (ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 164 passed)
