@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import sys
 import threading
 import tkinter as tk
 from collections.abc import Callable
@@ -26,6 +27,30 @@ from .model import (
 CONFIG_PATH = os.path.join(user_config_dir("trb-converter", appauthor=False, roaming=True), "gui_config.json")
 PREVIOUS_CONFIG_PATH = os.path.join(user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
 LEGACY_CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui_config.json")
+
+
+def _resource_base():
+    """Return the folder that contains bundled resources (repo root or PyInstaller _MEIPASS)."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return meipass
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+ICON_PATH = os.path.join(_resource_base(), "assets", "icon.ico")
+
+
+def apply_window_icon(root, icon_path=None):
+    """Apply the app icon to a Tk root; return False when it cannot be applied."""
+    path = ICON_PATH if icon_path is None else icon_path
+    try:
+        if os.path.exists(path):
+            root.iconbitmap(default=path)
+            return True
+    except Exception:
+        # Missing/invalid icons (or platforms without .ico support) must not block startup.
+        pass
+    return False
 
 
 VALID_FORMATS = ("csv", "xlsx")
@@ -142,6 +167,7 @@ class App:
         self.root = root
         root.title("PDF -> SKU x Serial CSV / XLSX")
         root.geometry("720x600")
+        apply_window_icon(root)
 
         cfg = load_config()
         self.pdf_paths = []
