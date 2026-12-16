@@ -41,7 +41,6 @@ DisableProgramGroupPage=yes
 AllowNoIcons=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputDir}
 OutputBaseFilename=TRBConverter-Setup-{#AppVersion}
 SetupIconFile={#AppIcon}

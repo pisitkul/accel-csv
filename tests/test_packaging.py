@@ -111,11 +111,13 @@ def test_release_workflow_builds_and_publishes_installer():
 
 
 def test_build_script_read_version_matches_package():
+    import re
+
     from trb_converter import __version__
 
     build = load_build_script()
     assert build.read_version() == __version__
-    assert build.read_version() == "0.1.0"
+    assert re.fullmatch(r"\d+(?:\.\d+){1,3}", build.read_version())
 
 
 def test_build_script_numeric_version_pads_to_four_parts():

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import gc
 import json
 import os
 import sys
@@ -299,6 +300,10 @@ class App:
         save_config(cfg, on_error=warn_config_save)
 
         paths = list(self.pdf_paths)
+        # Collect dead Tk wrapper cycles on the UI thread before starting the
+        # worker: a GC pass inside the new thread can run tkinter __del__ and
+        # deadlock against Thread.start() waiting on the main thread.
+        gc.collect()
         threading.Thread(target=self._run, args=(paths, out_dir, fmt), daemon=True).start()
 
     def _run(self, paths, out_dir, fmt):

@@ -33,10 +33,10 @@
 ต้องมี:
 - Python 3.12+
 - `pip install -r requirements.txt -r requirements-build.txt` และ `pip install --no-deps -e .`
-- [Inno Setup](https://jrsoftware.org/isdl.php) 6 หรือ 7 (ต้องมี `ISCC.exe`;
+- [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 หรือ 7 (ต้องมี `ISCC.exe`;
   ถ้าอยู่นอก path มาตรฐานให้ตั้ง env `ISCC_PATH`)
 
-```sh
+```bat
 python scripts\build_installer.py
 ```
 

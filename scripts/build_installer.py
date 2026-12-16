@@ -1,7 +1,7 @@
 """Build the PyInstaller payload and the per-user Inno Setup installer.
 
 Usage: python scripts/build_installer.py
-Requires: `pip install -r requirements-build.txt` and Inno Setup 6 or 7 (ISCC.exe).
+Requires: `pip install -r requirements-build.txt` and Inno Setup 6.3+ or 7 (ISCC.exe).
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def find_iscc() -> Path:
         if candidate.is_file():
             return candidate
     raise RuntimeError(
-        "ISCC.exe not found. Install Inno Setup 6 or 7 (https://jrsoftware.org/isdl.php) "
+        "ISCC.exe not found. Install Inno Setup 6.3+ or 7 (https://jrsoftware.org/isdl.php) "
         "or set ISCC_PATH to the ISCC.exe path."
     )
 
