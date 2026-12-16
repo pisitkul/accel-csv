@@ -6,10 +6,48 @@
 (คอลัมน์ = Product Code / SKU, แถว = Serial ตามคอลัมน์ของสินค้านั้น) — ไม่มีคอลัมน์ order
 
 ## ความต้องการ
-- Python 3.12+ (testing และ CI ใช้ 3.12)
+- Python 3.12+ (testing และ CI ใช้ 3.12) — ผู้ใช้ทั่วไปไม่ต้องมี Python ถ้าใช้ installer
 - `pip install -e .` (ติดตั้งแพ็กเกจ `trb_converter` + pdfplumber + openpyxl ตาม `pyproject.toml`)
   - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m trb_converter.gui`
   - ต้องการ dev tools ด้วย: `pip install -e ".[dev]"`
+
+## ติดตั้ง (Windows Installer)
+
+1. ดาวน์โหลด `TRBConverter-Setup-<version>.exe` จาก
+   [GitHub Releases](https://github.com/pisitkul/accel-csv/releases)
+2. ดับเบิ้ลคลิกเพื่อติดตั้ง — เป็นแบบ **per-user** (ไม่ต้องสิทธิ์ admin) ลงที่
+   `%LOCALAPPDATA%\Programs\TRB Converter\`
+3. เปิดโปรแกรมจาก Start Menu ชื่อ **TRB Converter** (มีตัวเลือก shortcut หน้า Desktop)
+4. ถอนการติดตั้งผ่าน **Settings → Apps** (Add/Remove Programs) หรือ `unins000.exe`
+   ในโฟลเดอร์ที่ติดตั้ง — **config ของผู้ใช้จะไม่ถูกลบ** (`%APPDATA%\trb-converter\gui_config.json`)
+
+หมายเหตุ:
+- รองรับ Windows x64; ยังไม่ได้ code signing จึงอาจเห็น SmartScreen warning
+  (เลือก "More info" → "Run anyway")
+- config เดิมจาก `accel-csv` (`%APPDATA%\accel-csv\gui_config.json`) ยังถูกอ่านเป็น fallback
+  และการบันทึกจะเขียนลงตำแหน่งใหม่
+- ยังไม่มี auto-update — ดาวน์โหลด installer รุ่นใหม่จาก Releases แล้วติดตั้งทับได้
+
+## Build installer (สำหรับผู้พัฒนา)
+
+ต้องมี:
+- Python 3.12+
+- `pip install -r requirements.txt -r requirements-build.txt` และ `pip install --no-deps -e .`
+- [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 หรือ 7 (ต้องมี `ISCC.exe`;
+  ถ้าอยู่นอก path มาตรฐานให้ตั้ง env `ISCC_PATH`)
+
+```bat
+python scripts\build_installer.py
+```
+
+ผลลัพธ์:
+- `dist\TRBConverter\TRBConverter.exe` — PyInstaller onedir payload (`--windowed`, icon + assets)
+- `dist\installer\TRBConverter-Setup-<version>.exe` — per-user installer (ชื่อ version มาจาก
+  `__version__` ใน `src/trb_converter/__init__.py`)
+
+Workflow `.github/workflows/release.yml` จะ build บน `windows-latest` เมื่อ push tag `vX.Y.Z`
+(ต้องตรงกับ `__version__`) แล้วแนบ installer เข้า GitHub Release; รันแบบ manual ผ่าน
+`workflow_dispatch` จะได้ artifact `windows-installer` โดยไม่สร้าง release
 
 ## วิธีใช้
 
@@ -71,7 +109,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~131 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~151 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -80,8 +118,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 131 passed / 37 skipped — มี core 31 ไฟล์: 167 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 168 passed
+- ไม่มี PDF: 151 passed / 37 skipped — มี core 31 ไฟล์: 187 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 188 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -119,7 +157,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-131 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
+151 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -127,8 +165,8 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
 | **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (167 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 168 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (187 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 188 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
@@ -187,6 +225,11 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - `src/trb_converter/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
 - `src/trb_converter/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx
 - `src/trb_converter/gui.py` — Desktop GUI (tkinter) (`python -m trb_converter.gui`, entry point `trb-converter-gui`)
+- `assets/icon.ico` / `assets/icon.png` / `assets/icon.svg` — app icon (`.ico` หลายขนาด 16–256 px)
+- `packaging/trb_converter.spec` — PyInstaller onedir (`TRBConverter.exe`)
+- `packaging/installer.iss` — Inno Setup per-user installer
+- `scripts/build_installer.py` — build payload + installer ในคำสั่งเดียว
+- `requirements-build.txt` — build dependency (PyInstaller)
 - `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`;
   ส่วนเกินแบบ optional ดูใน `tests/fixtures_extra/` — วิธีเตรียมและกติกาดู
   [`tests/fixtures/README.md`](tests/fixtures/README.md))
@@ -194,6 +237,7 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - `scripts/run_gui.bat` — เปิด GUI (ดับเบิ้ลคลิกได้)
 - `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry point, config ของ ruff/pytest
 - `.github/workflows/tests.yml` — CI: รัน test gate อัตโนมัติเมื่อ push/PR
+- `.github/workflows/release.yml` — CI: build Windows installer เมื่อ push tag `v*`/manual
 
 ## License
 MIT — ดูรายละเอียดใน [LICENSE](LICENSE)

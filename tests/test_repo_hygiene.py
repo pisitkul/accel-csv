@@ -3,7 +3,7 @@ import pathlib
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REQUIREMENTS_FILES = ["requirements.txt", "requirements-dev.txt"]
+REQUIREMENTS_FILES = ["requirements.txt", "requirements-build.txt", "requirements-dev.txt"]
 
 
 @pytest.mark.parametrize("name", REQUIREMENTS_FILES)

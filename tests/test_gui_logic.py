@@ -433,3 +433,60 @@ def test_get_downloads_dir_fallback_to_home(tmp_path, monkeypatch):
 def test_get_downloads_dir_fallback_to_cwd(monkeypatch):
     monkeypatch.setattr("os.path.expanduser", lambda _: "")
     assert get_downloads_dir() == os.getcwd()
+
+
+def test_resource_base_uses_repo_root_when_not_frozen(monkeypatch):
+    monkeypatch.delattr(sys, "_MEIPASS", raising=False)
+    expected = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(gui.__file__))))
+    expected_icon = os.path.join(expected, "assets", "icon.ico")
+    assert expected == gui._resource_base()
+    assert expected_icon == gui.ICON_PATH
+    assert os.path.exists(gui.ICON_PATH)
+
+
+def test_resource_base_uses_meipass_when_frozen(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert gui._resource_base() == str(tmp_path)
+
+
+def test_apply_window_icon_calls_iconbitmap_with_default(tmp_path):
+    icon = tmp_path / "icon.ico"
+    icon.write_bytes(b"ico")
+    calls = []
+
+    class FakeRoot:
+        def iconbitmap(self, **kwargs):
+            calls.append(kwargs)
+
+    assert gui.apply_window_icon(FakeRoot(), icon_path=str(icon)) is True
+    assert calls == [{"default": str(icon)}]
+
+
+def test_apply_window_icon_returns_false_when_missing(tmp_path):
+    class FakeRoot:
+        def iconbitmap(self, **_kwargs):
+            raise AssertionError("iconbitmap must not be called for missing file")
+
+    assert gui.apply_window_icon(FakeRoot(), icon_path=str(tmp_path / "missing.ico")) is False
+
+
+def test_apply_window_icon_returns_false_when_tk_rejects_icon(tmp_path):
+    icon = tmp_path / "icon.ico"
+    icon.write_bytes(b"not a real ico")
+
+    class FakeRoot:
+        def iconbitmap(self, **_kwargs):
+            raise RuntimeError("bad icon")
+
+    assert gui.apply_window_icon(FakeRoot(), icon_path=str(icon)) is False
+
+
+def test_apply_window_icon_default_uses_icon_path():
+    calls = []
+
+    class FakeRoot:
+        def iconbitmap(self, **kwargs):
+            calls.append(kwargs)
+
+    assert gui.apply_window_icon(FakeRoot()) is True
+    assert calls == [{"default": gui.ICON_PATH}]

@@ -94,7 +94,10 @@ main                  ← release เท่านั้น (merge จาก deve
 1. อัปเดต version ใน `pyproject.toml` และเอกสารที่เกี่ยวข้อง
 2. เปิด PR `development` → `main` แล้ว squash merge
 3. `git tag vX.Y.Z` ที่ commit บน `main` แล้ว push tag
-4. ตรวจว่า CI บน `main` เขียว และดาวน์โหลด artifact report ได้
+   — tag ต้องตรงกับ `__version__` ใน `src/trb_converter/__init__.py`; workflow
+   `.github/workflows/release.yml` จะ build `TRBConverter-Setup-X.Y.Z.exe` และแนบเข้า GitHub Release
+4. ตรวจว่า CI บน `main` เขียว, release workflow สำเร็จ, ดาวน์โหลด artifact/installer ได้
+   และดาวน์โหลด report ได้
 
 ## Definition of Done (ใช้ร่วมกับเกณฑ์เสร็จใน issue)
 
