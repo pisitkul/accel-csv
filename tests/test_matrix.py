@@ -5,7 +5,6 @@ import accel_csv.model as model
 from accel_csv.model import (
     build_matrix,
     default_output_path,
-    long_rows,
     merge,
     parse_many,
 )
@@ -29,11 +28,6 @@ def test_build_matrix_shapes_and_empty():
     assert headers == ["A", "B"]
     assert len(rows) == 3
     assert rows == [["1", "9"], ["2", ""], ["3", ""]]
-
-
-def test_long_rows():
-    merged = {"A": ["1", "2"], "B": []}
-    assert list(long_rows(merged)) == [("A", "1"), ("A", "2")]
 
 
 def test_header_order_first_seen():

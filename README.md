@@ -25,8 +25,6 @@
 - **รูปแบบผลลัพธ์**: ต้องเลือก **CSV หรือ XLSX อย่างใดอย่างหนึ่ง** (radio) ก่อน generate
   ค่าเริ่มต้นใช้ค่าที่บันทึกไว้ (`format`) ถ้ายังไม่เคยเลือกต้องเลือกเอง ถ้ายังไม่เลือกจะแจ้งเตือน
   และไม่เริ่มทำงาน — เขียนเฉพาะนามสกุลที่เลือกเท่านั้น
-- **ลิสต์ยาว (SKU, SN)**: ติ๊กเพื่อเพิ่ม — CSV จะได้ `<ชื่อฐาน>_long.csv` ส่วน XLSX จะเพิ่มชีต
-  `Long` ในไฟล์เดียวกัน
 - **ชื่อไฟล์**: ใช้เลข `Request_No.` (`TRB` 15 หลัก) จากเนื้อ PDF
   - ทุกไฟล์มีเลข TRB เดียวกัน (รวม multipart) -> `<TRB>.<ext>`
   - มีหลายเลข TRB -> `merged_<TRB เรียง ascending คั่นด้วย _>.<ext>`
@@ -34,14 +32,15 @@
     อย่างน้อย 1 ไฟล์ -> `merged_<n>files.<ext>`
   - หา TRB ไม่พบ/พบหลายเลขจะแสดง warning ในรายงาน
 - **กันชื่อซ้ำ**: ถ้ามีไฟล์ชื่อเดียวกันอยู่แล้วจะเติม `(1)`, `(2)`, ... ต่อท้ายชื่อฐาน
-  (`<ชื่อฐาน>(1).csv`, `<ชื่อฐาน>(1).xlsx`, `<ชื่อฐาน>(1)_long.csv`)
+  (`<ชื่อฐาน>(1).csv`, `<ชื่อฐาน>(1).xlsx`)
   โดยไม่ถามยืนยันและไม่เขียนทับไฟล์เดิม รายงานจะแสดงพาธไฟล์ผลลัพธ์จริงหลัง resolve
 - **config**: เก็บไว้ใน user config dir (ผ่าน `platformdirs`) เป็น
   `accel-csv/gui_config.json` — Windows `%APPDATA%\accel-csv\gui_config.json`,
   macOS `~/Library/Application Support/accel-csv/gui_config.json`,
   Linux `$XDG_CONFIG_HOME/accel-csv/gui_config.json` (หรือ `~/.config/accel-csv/gui_config.json`)
-  โฟลเดอร์จะถูกสร้างอัตโนมัติเมื่อบันทึกครั้งแรก บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`),
-  `long` (0/1); config เก่าที่มีคีย์ `output`/`xlsx` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
+  โฟลเดอร์จะถูกสร้างอัตโนมัติเมื่อบันทึกครั้งแรก บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`);
+  config เก่าที่มีคีย์ `output`/`xlsx`/`long` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
+  (คีย์ `long` เดิมจะถูกลบทิ้งเมื่อบันทึก config ครั้งถัดไป)
   ถ้ายังไม่มีไฟล์ที่ตำแหน่งใหม่แต่มี `gui_config.json` เก่าอยู่ข้าง `gui.py` จะอ่านไฟล์เก่าให้
   (ไฟล์เก่าจะไม่ถูกลบ และการบันทึกครั้งถัดไปเขียนลงตำแหน่งใหม่เสมอ)
   ถ้าบันทึก config ไม่สำเร็จ (เช่น ไม่มีสิทธิ์เขียนหรือดิสก์เต็ม) จะมีคำเตือนขึ้นหน้าจอพร้อม
@@ -71,7 +70,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~130 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~127 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -80,8 +79,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 130 passed / 37 skipped — มี core 31 ไฟล์: 166 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 167 passed
+- ไม่มี PDF: 127 passed / 37 skipped — มี core 31 ไฟล์: 163 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 164 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -119,16 +118,16 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-130 passed / 37 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+127 passed / 37 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `model.py` | 105 | 0 | 36 | 1 | 99% |
+| `model.py` | 90 | 0 | 26 | 1 | 99% |
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
-| **TOTAL** | **204** | **0** | **90** | **1** | **99%** |
+| **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (166 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 167 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (163 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 164 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
@@ -185,7 +184,7 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 
 ## โครงสร้าง
 - `src/accel_csv/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
-- `src/accel_csv/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx / long list
+- `src/accel_csv/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx
 - `src/accel_csv/gui.py` — Desktop GUI (tkinter) (`python -m accel_csv.gui`, entry point `accel-csv-gui`)
 - `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`;
   ส่วนเกินแบบ optional ดูใน `tests/fixtures_extra/` — วิธีเตรียมและกติกาดู

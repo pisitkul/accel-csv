@@ -160,10 +160,10 @@ def test_old_config_keys_do_not_crash_and_fall_back(tmp_path, monkeypatch, tk_ro
     instance = gui.App(tk_root)
     assert instance.out_dir_var.get() == str(tmp_path / "dl")
     assert instance.format_var.get() == ""
-    assert instance.long_var.get() == 0
+    assert not hasattr(instance, "long_var")
 
 
-def test_saved_format_and_long_are_restored(tmp_path, monkeypatch, tk_root):
+def test_saved_format_is_restored_and_stale_long_key_is_ignored(tmp_path, monkeypatch, tk_root):
     folder = tmp_path / "out"
     folder.mkdir()
     cfg = {"output_dir": str(folder), "format": "xlsx", "long": 1}
@@ -172,7 +172,7 @@ def test_saved_format_and_long_are_restored(tmp_path, monkeypatch, tk_root):
     instance = gui.App(tk_root)
     assert instance.out_dir_var.get() == str(folder)
     assert instance.format_var.get() == "xlsx"
-    assert instance.long_var.get() == 1
+    assert not hasattr(instance, "long_var")
 
 
 def test_output_dir_entry_is_readonly_and_changes_only_via_dialog(tmp_path, app, monkeypatch):
@@ -347,7 +347,6 @@ def test_generate_while_busy_returns_without_starting_or_changing_state(tmp_path
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
     status_before = instance.status.cget("text")
     log_before = instance.log.get("1.0", "end-1c")
     progress_before = instance.progress.cget("value")
@@ -425,7 +424,6 @@ def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -442,7 +440,7 @@ def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):
     saved = json.loads(Path(gui.CONFIG_PATH).read_text(encoding="utf-8"))
     assert saved["output_dir"] == str(out_dir)
     assert saved["format"] == "csv"
-    assert saved["long"] == 0
+    assert "long" not in saved
 
 
 def test_generate_warns_when_config_save_fails_and_still_generates(tmp_path, app, monkeypatch):
@@ -463,7 +461,6 @@ def test_generate_warns_when_config_save_fails_and_still_generates(tmp_path, app
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -492,7 +489,6 @@ def test_generate_warns_on_every_failed_config_save(tmp_path, app, monkeypatch):
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
     _run_generate(root, instance)
@@ -504,23 +500,22 @@ def test_generate_warns_on_every_failed_config_save(tmp_path, app, monkeypatch):
     assert files == [f"{TRB}(1).csv", f"{TRB}.csv"]
 
 
-def test_generate_csv_with_long_writes_two_csv_only(tmp_path, app, monkeypatch):
+def test_generate_drops_stale_long_key_from_saved_config(tmp_path, app, monkeypatch):
     root, instance = app
     _install_fake_parse(monkeypatch)
     monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
     out_dir = tmp_path / "out"
     out_dir.mkdir()
+    Path(gui.CONFIG_PATH).write_text(json.dumps({"format": "csv", "long": 1}), encoding="utf-8")
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(1)
 
     _run_generate(root, instance)
 
-    files = sorted(p.name for p in out_dir.iterdir())
-    assert files == [f"{TRB}.csv", f"{TRB}_long.csv"]
     saved = json.loads(Path(gui.CONFIG_PATH).read_text(encoding="utf-8"))
-    assert saved["long"] == 1
+    assert "long" not in saved
+    assert saved == {"format": "csv", "output_dir": str(out_dir)}
 
 
 def test_generate_xlsx_only(tmp_path, app, monkeypatch):
@@ -533,7 +528,6 @@ def test_generate_xlsx_only(tmp_path, app, monkeypatch):
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("xlsx")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -545,7 +539,7 @@ def test_generate_xlsx_only(tmp_path, app, monkeypatch):
     assert wb.sheetnames == ["Matrix"]
 
 
-def test_generate_xlsx_with_long_sheet_only(tmp_path, app, monkeypatch):
+def test_generate_xlsx_existing_increments_and_writes_matrix_only(tmp_path, app, monkeypatch):
     _skip_without_openpyxl()
     root, instance = app
     _install_fake_parse(monkeypatch)
@@ -557,7 +551,6 @@ def test_generate_xlsx_with_long_sheet_only(tmp_path, app, monkeypatch):
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("xlsx")
-    instance.long_var.set(1)
 
     _run_generate(root, instance)
 
@@ -567,32 +560,28 @@ def test_generate_xlsx_with_long_sheet_only(tmp_path, app, monkeypatch):
     from openpyxl import load_workbook
 
     wb = load_workbook(str(out_dir / f"{TRB}(1).xlsx"))
-    assert wb.sheetnames == ["Matrix", "Long"]
+    assert wb.sheetnames == ["Matrix"]
     assert instance._last_output == str(out_dir / f"{TRB}(1).xlsx")
 
 
-def test_generate_never_overwrites_existing_csv_or_long(tmp_path, app, monkeypatch):
+def test_generate_never_overwrites_existing_csv(tmp_path, app, monkeypatch):
     root, instance = app
     _install_fake_parse(monkeypatch)
     monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     existing_main = out_dir / f"{TRB}.csv"
-    existing_long = out_dir / f"{TRB}_long.csv"
     existing_main.write_text("old-main", encoding="utf-8")
-    existing_long.write_text("old-long", encoding="utf-8")
     monkeypatch.setattr(gui.messagebox, "askyesno", lambda *_a, **_k: pytest.fail("must not ask to overwrite"))
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(1)
 
     _run_generate(root, instance)
 
     files = {p.name for p in out_dir.iterdir()}
-    assert files == {f"{TRB}.csv", f"{TRB}(1).csv", f"{TRB}(1)_long.csv", f"{TRB}_long.csv"}
+    assert files == {f"{TRB}.csv", f"{TRB}(1).csv"}
     assert existing_main.read_text(encoding="utf-8") == "old-main"
-    assert existing_long.read_text(encoding="utf-8") == "old-long"
     assert instance._last_output == str(out_dir / f"{TRB}(1).csv")
 
 
@@ -609,7 +598,6 @@ def test_generate_multiple_trb_names_file_and_logs_warning(tmp_path, app, monkey
     instance.set_files(["b.pdf", "a.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -631,7 +619,6 @@ def test_generate_missing_trb_falls_back_and_logs_warning(tmp_path, app, monkeyp
     instance.set_files(["a.pdf", "b.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -642,7 +629,7 @@ def test_generate_missing_trb_falls_back_and_logs_warning(tmp_path, app, monkeyp
     assert "b.pdf" in log
 
 
-def test_generate_csv_with_long_invokes_csv_writers_only(tmp_path, app, monkeypatch):
+def test_generate_csv_invokes_only_write_csv(tmp_path, app, monkeypatch):
     root, instance = app
     _install_fake_parse(monkeypatch)
     monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
@@ -651,59 +638,49 @@ def test_generate_csv_with_long_invokes_csv_writers_only(tmp_path, app, monkeypa
     def record_csv(headers, rows, path):
         calls.append(("csv", headers, rows, path))
 
-    def record_long(merged, path):
-        calls.append(("long", dict(merged), path))
-
     def unexpected_xlsx(*_args, **_kwargs):
         pytest.fail("write_xlsx must not be called for CSV output")
 
     monkeypatch.setattr(gui, "write_csv", record_csv)
-    monkeypatch.setattr(gui, "write_long_csv", record_long)
     monkeypatch.setattr(gui, "write_xlsx", unexpected_xlsx)
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(1)
 
     _run_generate(root, instance)
 
     main_path = str(out_dir / f"{TRB}.csv")
-    long_path = str(out_dir / f"{TRB}_long.csv")
-    assert [call[0] for call in calls] == ["csv", "long"]
-    assert calls[0][1:] == (["SKU-A"], [["SN1"], ["SN2"]], main_path)
-    assert calls[1][1:] == ({"SKU-A": ["SN1", "SN2"]}, long_path)
+    assert calls == [("csv", ["SKU-A"], [["SN1"], ["SN2"]], main_path)]
     assert list(out_dir.iterdir()) == []
     assert instance._last_output == main_path
 
 
-def test_generate_xlsx_with_long_calls_write_xlsx_with_sheet_flag(tmp_path, app, monkeypatch):
+def test_generate_xlsx_invokes_only_write_xlsx(tmp_path, app, monkeypatch):
     root, instance = app
     _install_fake_parse(monkeypatch)
     monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
     calls = []
 
-    def record_xlsx(merged, path, **kwargs):
-        calls.append((dict(merged), path, kwargs))
+    def record_xlsx(merged, path):
+        calls.append((dict(merged), path))
 
     def unexpected_csv(*_args, **_kwargs):
-        pytest.fail("CSV writers must not be called for XLSX output")
+        pytest.fail("CSV writer must not be called for XLSX output")
 
     monkeypatch.setattr(gui, "write_csv", unexpected_csv)
-    monkeypatch.setattr(gui, "write_long_csv", unexpected_csv)
     monkeypatch.setattr(gui, "write_xlsx", record_xlsx)
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("xlsx")
-    instance.long_var.set(1)
 
     _run_generate(root, instance)
 
     expected_path = str(out_dir / f"{TRB}.xlsx")
-    assert calls == [({"SKU-A": ["SN1", "SN2"]}, expected_path, {"with_long_sheet": True})]
+    assert calls == [({"SKU-A": ["SN1", "SN2"]}, expected_path)]
     assert list(out_dir.iterdir()) == []
     assert instance._last_output == expected_path
 
@@ -721,7 +698,6 @@ def test_generate_parse_error_reports_state_and_keeps_open_usable(tmp_path, app,
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
     opened = []
     monkeypatch.setattr(gui.os, "startfile", lambda path: opened.append(path))
 
@@ -767,7 +743,6 @@ def test_generate_reports_progress_per_file(tmp_path, app, monkeypatch):
     instance.set_files(files)
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -791,7 +766,6 @@ def test_generate_uses_second_collision_suffix(tmp_path, app, monkeypatch):
     instance.set_files(["fake.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -815,7 +789,6 @@ def test_generate_extract_trb_failure_falls_back_to_pdf_name(tmp_path, app, monk
     instance.set_files(["TRB001-Tranfer.pdf"])
     instance.out_dir_var.set(str(out_dir))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance)
 
@@ -833,7 +806,6 @@ def test_generate_end_to_end_writes_csv(app, tmp_path):
     instance.set_files([GOLDEN])
     instance.out_dir_var.set(str(tmp_path))
     instance.format_var.set("csv")
-    instance.long_var.set(0)
 
     _run_generate(root, instance, timeout_ms=90_000)
 

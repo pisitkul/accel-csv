@@ -6,7 +6,6 @@ description: Use when changing code, tests, or docs in the accel-csv repository 
 # accel-csv — repo guide
 
 แปลง PDF ใบโอนสินค้า (IT City, ไฟล์ `TRB*.pdf`) เป็นตาราง **SKU x Serial** (CSV/xlsx)
-หรือ long list (`SKU,SN`) ต่อ 1 แถว
 
 ## Module map
 

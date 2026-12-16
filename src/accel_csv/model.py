@@ -103,13 +103,6 @@ def build_matrix(merged):
     return headers, rows
 
 
-def long_rows(merged):
-    """Yield (SKU, SN) pairs, one serial per row."""
-    for product, serials in merged.items():
-        for serial in serials:
-            yield (product, serial)
-
-
 def write_csv(headers, rows, path, encoding="utf-8-sig"):
     with open(path, "w", newline="", encoding=encoding) as handle:
         writer = csv.writer(handle)
@@ -117,15 +110,7 @@ def write_csv(headers, rows, path, encoding="utf-8-sig"):
         writer.writerows(rows)
 
 
-def write_long_csv(merged, path, encoding="utf-8-sig"):
-    with open(path, "w", newline="", encoding=encoding) as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["SKU", "SN"])
-        for pair in long_rows(merged):
-            writer.writerow(pair)
-
-
-def write_xlsx(merged, path, with_long_sheet=False):
+def write_xlsx(merged, path):
     try:
         from openpyxl import Workbook
     except ImportError as exc:
@@ -138,9 +123,4 @@ def write_xlsx(merged, path, with_long_sheet=False):
     ws.append(headers)
     for row in rows:
         ws.append(row)
-    if with_long_sheet:
-        ws2 = wb.create_sheet("Long")
-        ws2.append(["SKU", "SN"])
-        for pair in long_rows(merged):
-            ws2.append(pair)
     wb.save(path)

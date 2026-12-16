@@ -24,9 +24,9 @@ def test_scan_pdf_files_filters(tmp_path):
 def test_config_roundtrip(tmp_path, monkeypatch):
     cfg_file = str(tmp_path / "cfg.json")
     monkeypatch.setattr(gui, "CONFIG_PATH", cfg_file)
-    assert gui.save_config({"output_dir": str(tmp_path), "format": "xlsx", "long": 1, "last_files": ["a.pdf"]}) is True
+    assert gui.save_config({"output_dir": str(tmp_path), "format": "xlsx", "last_files": ["a.pdf"]}) is True
     loaded = gui.load_config()
-    assert loaded == {"output_dir": str(tmp_path), "format": "xlsx", "long": 1, "last_files": ["a.pdf"]}
+    assert loaded == {"output_dir": str(tmp_path), "format": "xlsx", "last_files": ["a.pdf"]}
 
 
 def test_default_config_path_is_in_user_config_dir():
@@ -57,6 +57,16 @@ def test_load_config_falls_back_to_legacy_when_new_missing(tmp_path, monkeypatch
     assert legacy.exists(), "legacy config must not be deleted on read"
 
 
+def test_config_loads_without_long_and_ignores_stale_long_key(tmp_path, monkeypatch):
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"output_dir": str(tmp_path), "format": "csv", "long": 1}), encoding="utf-8")
+    monkeypatch.setattr(gui, "CONFIG_PATH", str(cfg))
+
+    loaded = gui.load_config()
+    assert gui.config_output_dir(loaded) == str(tmp_path)
+    assert gui.config_format(loaded) == "csv"
+
+
 def test_load_config_prefers_new_over_legacy(tmp_path, monkeypatch):
     legacy = tmp_path / "legacy.json"
     legacy.write_text('{"format": "csv"}', encoding="utf-8")
@@ -77,9 +87,9 @@ def test_save_config_writes_new_path_and_preserves_legacy(tmp_path, monkeypatch)
     monkeypatch.setattr(gui, "CONFIG_PATH", str(new))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
 
-    assert gui.save_config({"format": "xlsx", "long": 0}) is True
+    assert gui.save_config({"format": "xlsx"}) is True
 
-    assert json.loads(new.read_text(encoding="utf-8")) == {"format": "xlsx", "long": 0}
+    assert json.loads(new.read_text(encoding="utf-8")) == {"format": "xlsx"}
     assert legacy.read_text(encoding="utf-8") == legacy_text
     assert legacy.exists()
 
@@ -143,7 +153,6 @@ def test_legacy_config_with_old_keys_falls_back_without_crashing(tmp_path, monke
     loaded = gui.load_config()
     assert gui.config_output_dir(loaded) == r"C:\Downloads"
     assert gui.config_format(loaded) == ""
-    assert gui.config_long(loaded) == 0
 
 
 def test_load_config_ignores_non_dict_json(tmp_path, monkeypatch):
@@ -174,7 +183,6 @@ def test_config_helpers_read_new_keys(tmp_path):
     cfg = {"output_dir": str(tmp_path), "format": "csv", "long": 1}
     assert gui.config_output_dir(cfg) == str(tmp_path)
     assert gui.config_format(cfg) == "csv"
-    assert gui.config_long(cfg) == 1
 
 
 def test_config_helpers_ignore_old_keys(monkeypatch):
@@ -182,7 +190,6 @@ def test_config_helpers_ignore_old_keys(monkeypatch):
     cfg = {"xlsx": 1, "output": r"C:\old\out.csv", "long": "bad"}
     assert gui.config_output_dir(cfg) == r"C:\Downloads"
     assert gui.config_format(cfg) == ""
-    assert gui.config_long(cfg) == 0
 
 
 def test_config_format_rejects_unknown_value():
@@ -296,51 +303,39 @@ def test_build_base_name_empty_paths():
 
 
 def test_resolve_output_paths_csv(tmp_path):
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv")
+    main = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv")
     assert main == str(tmp_path / "TRB1.csv")
-    assert long_path is None
-
-
-def test_resolve_output_paths_csv_long(tmp_path):
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv", with_long=True)
-    assert main == str(tmp_path / "TRB1.csv")
-    assert long_path == str(tmp_path / "TRB1_long.csv")
 
 
 def test_resolve_output_paths_existing_main_increments(tmp_path):
     (tmp_path / "TRB1.csv").write_text("old", encoding="utf-8")
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv", with_long=True)
+    main = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv")
     assert main == str(tmp_path / "TRB1(1).csv")
-    assert long_path == str(tmp_path / "TRB1(1)_long.csv")
 
 
-def test_resolve_output_paths_existing_long_only_increments_both(tmp_path):
+def test_resolve_output_paths_ignores_existing_long_csv(tmp_path):
     (tmp_path / "TRB1_long.csv").write_text("old", encoding="utf-8")
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv", with_long=True)
-    assert main == str(tmp_path / "TRB1(1).csv")
-    assert long_path == str(tmp_path / "TRB1(1)_long.csv")
+    main = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv")
+    assert main == str(tmp_path / "TRB1.csv")
 
 
 def test_resolve_output_paths_existing_two_uses_two(tmp_path):
     (tmp_path / "TRB1.csv").write_text("old", encoding="utf-8")
     (tmp_path / "TRB1(1).csv").write_text("old", encoding="utf-8")
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv")
+    main = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv")
     assert main == str(tmp_path / "TRB1(2).csv")
-    assert long_path is None
 
 
 def test_resolve_output_paths_xlsx_existing_increments(tmp_path):
     (tmp_path / "TRB1.xlsx").write_text("old", encoding="utf-8")
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "xlsx", with_long=True)
+    main = gui.resolve_output_paths(str(tmp_path), "TRB1", "xlsx")
     assert main == str(tmp_path / "TRB1(1).xlsx")
-    assert long_path is None
 
 
 def test_resolve_output_paths_accepts_injected_exists_predicate(tmp_path):
     taken = {os.path.join(str(tmp_path), "TRB1.csv")}
-    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv", exists=lambda path: path in taken)
+    main = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv", exists=lambda path: path in taken)
     assert main == os.path.join(str(tmp_path), "TRB1(1).csv")
-    assert long_path is None
 
 
 def test_refresh_list_without_status_attribute_is_safe():
