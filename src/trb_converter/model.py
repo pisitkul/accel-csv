@@ -10,6 +10,74 @@ from .parser import parse_pdf
 
 TRB_RE = re.compile(r"\bTRB\d{15}\b")
 REQUEST_TRB_RE = re.compile(r"Request_No\.\s*(TRB\d{15})\b")
+TRANSFER_MARKERS = ("TRB", "Request_No.", "Product Code", "Serial", "ใบโอน")
+
+FILE_ERROR_MESSAGES = {
+    "corrupt": "ไฟล์เสียหรืออ่านไม่ได้",
+    "password": "ไฟล์ถูกเข้ารหัสหรือต้องรหัสผ่าน",
+    "not_transfer": "ไม่ใช่ไฟล์ PDF ใบโอนสินค้า",
+    "empty": "อ่านได้ 0 รายการ (ไม่พบ Product Code / Serial)",
+}
+
+
+def format_file_error(filename, code, detail=None):
+    """Return a readable Thai error message that includes the filename."""
+    base = FILE_ERROR_MESSAGES.get(code, "อ่านไฟล์ไม่สำเร็จ")
+    if detail:
+        base = f"{base} ({detail})"
+    return f"{filename}: {base}"
+
+
+def preflight_pdf(path):
+    """Check a file before parsing.
+
+    Returns None when the file looks usable, otherwise ``(code, message)``.
+    The code is one of ``corrupt``, ``password`` or ``not_transfer`` and the
+    message is ready to show to a non-technical user (no raw exception text).
+    """
+    name = os.path.basename(path)
+    try:
+        if not os.path.isfile(path):
+            return "corrupt", format_file_error(name, "corrupt", "ไม่พบไฟล์")
+        if os.path.getsize(path) == 0:
+            return "corrupt", format_file_error(name, "corrupt", "ไฟล์ว่าง")
+        with open(path, "rb") as handle:
+            header = handle.read(5)
+    except OSError:
+        return "corrupt", format_file_error(name, "corrupt")
+
+    if header != b"%PDF-":
+        return "not_transfer", format_file_error(name, "not_transfer", "ไม่ใช่ไฟล์ PDF")
+
+    try:
+        import pdfplumber
+        from pdfminer.pdfdocument import PDFEncryptionError
+    except Exception:
+        return "corrupt", format_file_error(name, "corrupt")
+
+    try:
+        with pdfplumber.open(path) as pdf:
+            len(pdf.pages)
+    except PDFEncryptionError:
+        return "password", format_file_error(name, "password")
+    except Exception:
+        return "corrupt", format_file_error(name, "corrupt")
+    return None
+
+
+def _looks_like_transfer_pdf(path):
+    """Return True when the PDF text contains stock-transfer markers."""
+    try:
+        import pdfplumber
+
+        with pdfplumber.open(path) as pdf:
+            for page in pdf.pages:
+                text = page.extract_text() or ""
+                if any(marker in text for marker in TRANSFER_MARKERS):
+                    return True
+    except Exception:
+        return False
+    return False
 
 
 def extract_trb_from_text(text):
@@ -52,30 +120,46 @@ def get_downloads_dir():
     return os.getcwd()
 
 
+def _record_file_error(report, path, code):
+    report["files_failed"] += 1
+    report["errors"].append((os.path.basename(path), FILE_ERROR_MESSAGES[code]))
+
+
 def parse_many(paths, progress=None):
     """Parse several PDFs; per-file errors do not stop the batch.
 
     Returns (FileSet, report). FileSet is an OrderedDict {path: {product: [...]}}.
     report = {'files_ok', 'files_failed', 'errors', 'warnings'}.
+    ``errors`` contains ``(filename, readable_message)`` tuples.
     """
     fileset = OrderedDict()
     report = {"files_ok": 0, "files_failed": 0, "errors": [], "warnings": []}
     total = len(paths)
     for index, path in enumerate(paths):
         # Per-file robustness: one bad PDF must not stop the batch.
-        try:
-            result, warnings = parse_pdf(path)
-        except Exception as exc:
-            report["files_failed"] += 1
-            report["errors"].append((os.path.basename(path), str(exc)))
-            if progress:
-                progress(index + 1, total, failed=True)
-            continue
-        fileset[path] = result
-        report["files_ok"] += 1
-        report["warnings"].extend(warnings)
+        failed = False
+        problem = preflight_pdf(path)
+        if problem is not None:
+            code, _message = problem
+            _record_file_error(report, path, code)
+            failed = True
+        else:
+            try:
+                result, warnings = parse_pdf(path)
+            except Exception:
+                _record_file_error(report, path, "corrupt")
+                failed = True
+            else:
+                if not result:
+                    code = "empty" if _looks_like_transfer_pdf(path) else "not_transfer"
+                    _record_file_error(report, path, code)
+                    failed = True
+                else:
+                    fileset[path] = result
+                    report["files_ok"] += 1
+                    report["warnings"].extend(warnings)
         if progress:
-            progress(index + 1, total, failed=False)
+            progress(index + 1, total, failed=failed)
     return fileset, report
 
 

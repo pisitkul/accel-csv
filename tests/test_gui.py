@@ -685,6 +685,61 @@ def test_generate_xlsx_invokes_only_write_xlsx(tmp_path, app, monkeypatch):
     assert instance._last_output == expected_path
 
 
+def test_generate_all_files_failed_shows_readable_error_and_writes_nothing(tmp_path, app, monkeypatch):
+    root, instance = app
+
+    def fake_parse_many(paths, progress=None):  # noqa: ARG001
+        return {}, {
+            "files_ok": 0,
+            "files_failed": len(paths),
+            "errors": [(os.path.basename(p), "ไฟล์เสียหรืออ่านไม่ได้") for p in paths],
+            "warnings": [],
+        }
+
+    monkeypatch.setattr(gui, "parse_many", fake_parse_many)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["bad.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+
+    _run_generate(root, instance)
+
+    assert instance.status.cget("text") == "เกิดข้อผิดพลาด"
+    log = instance.log.get("1.0", "end")
+    assert "ERR bad.pdf: ไฟล์เสียหรืออ่านไม่ได้" in log
+    assert list(out_dir.iterdir()) == []
+
+
+def test_generate_partial_failure_still_writes_merged_output(tmp_path, app, monkeypatch):
+    root, instance = app
+
+    def fake_parse_many(paths, progress=None):  # noqa: ARG001
+        return {"good.pdf": {"SKU-A": ["SN1"]}}, {
+            "files_ok": 1,
+            "files_failed": len(paths) - 1,
+            "errors": [(os.path.basename(p), "ไฟล์ถูกเข้ารหัสหรือต้องรหัสผ่าน") for p in paths if p != "good.pdf"],
+            "warnings": [],
+        }
+
+    monkeypatch.setattr(gui, "parse_many", fake_parse_many)
+    monkeypatch.setattr(gui, "extract_trb", lambda _path: TRB)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    instance.set_files(["good.pdf", "bad.pdf"])
+    instance.out_dir_var.set(str(out_dir))
+    instance.format_var.set("csv")
+
+    _run_generate(root, instance)
+
+    assert instance.status.cget("text") == "สำเร็จ"
+    files = sorted(p.name for p in out_dir.iterdir())
+    assert files == [f"{TRB}.csv"]
+    log = instance.log.get("1.0", "end")
+    assert "ERR bad.pdf: ไฟล์ถูกเข้ารหัสหรือต้องรหัสผ่าน" in log
+
+
 def test_generate_parse_error_reports_state_and_keeps_open_usable(tmp_path, app, monkeypatch):
     root, instance = app
 
