@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from accel_csv.model import write_csv, write_xlsx
+from trb_converter.model import write_csv, write_xlsx
 
 
 def _skip_without_openpyxl():

@@ -1,4 +1,4 @@
-# accel-csv
+# TRB Converter
 
 ![tests](https://github.com/pisitkul/accel-csv/actions/workflows/tests.yml/badge.svg)
 
@@ -7,8 +7,8 @@
 
 ## ความต้องการ
 - Python 3.12+ (testing และ CI ใช้ 3.12)
-- `pip install -e .` (ติดตั้งแพ็กเกจ `accel_csv` + pdfplumber + openpyxl ตาม `pyproject.toml`)
-  - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m accel_csv.gui`
+- `pip install -e .` (ติดตั้งแพ็กเกจ `trb_converter` + pdfplumber + openpyxl ตาม `pyproject.toml`)
+  - ต้องมี editable install (หรือ `PYTHONPATH=src`) ก่อนใช้ `python -m trb_converter.gui`
   - ต้องการ dev tools ด้วย: `pip install -e ".[dev]"`
 
 ## วิธีใช้
@@ -17,7 +17,7 @@
 ดับเบิ้ลคลิก `scripts\run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> เลือกโฟลเดอร์ปลายทาง
 -> เลือกรูปแบบ CSV หรือ XLSX -> กด "สร้างไฟล์"
 
-หรือรันตรง: `python -m accel_csv.gui` (หรือ `accel-csv-gui` หลัง `pip install -e .`)
+หรือรันตรง: `python -m trb_converter.gui` (หรือ `trb-converter-gui` หลัง `pip install -e .`)
 
 - **โฟลเดอร์ปลายทาง**: ช่องพาธเป็น read-only เปลี่ยนได้ผ่านปุ่ม `...` (dialog) เท่านั้น
   ครั้งแรกเริ่มที่ `Downloads` และจำโฟลเดอร์ล่าสุดไว้ (`output_dir`) ถ้าโฟลเดอร์ว่างหรือ
@@ -35,13 +35,14 @@
   (`<ชื่อฐาน>(1).csv`, `<ชื่อฐาน>(1).xlsx`)
   โดยไม่ถามยืนยันและไม่เขียนทับไฟล์เดิม รายงานจะแสดงพาธไฟล์ผลลัพธ์จริงหลัง resolve
 - **config**: เก็บไว้ใน user config dir (ผ่าน `platformdirs`) เป็น
-  `accel-csv/gui_config.json` — Windows `%APPDATA%\accel-csv\gui_config.json`,
-  macOS `~/Library/Application Support/accel-csv/gui_config.json`,
-  Linux `$XDG_CONFIG_HOME/accel-csv/gui_config.json` (หรือ `~/.config/accel-csv/gui_config.json`)
+  `trb-converter/gui_config.json` — Windows `%APPDATA%\trb-converter\gui_config.json`,
+  macOS `~/Library/Application Support/trb-converter/gui_config.json`,
+  Linux `$XDG_CONFIG_HOME/trb-converter/gui_config.json` (หรือ `~/.config/trb-converter/gui_config.json`)
   โฟลเดอร์จะถูกสร้างอัตโนมัติเมื่อบันทึกครั้งแรก บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`);
   config เก่าที่มีคีย์ `output`/`xlsx`/`long` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
   (คีย์ `long` เดิมจะถูกลบทิ้งเมื่อบันทึก config ครั้งถัดไป)
-  ถ้ายังไม่มีไฟล์ที่ตำแหน่งใหม่แต่มี `gui_config.json` เก่าอยู่ข้าง `gui.py` จะอ่านไฟล์เก่าให้
+  ถ้ายังไม่มีไฟล์ที่ตำแหน่งใหม่ จะลองอ่าน config เดิมของ `accel-csv` ก่อน
+  (Windows `%APPDATA%\accel-csv\gui_config.json`) แล้วจึงอ่าน `gui_config.json` เก่าที่อยู่ข้าง `gui.py`
   (ไฟล์เก่าจะไม่ถูกลบ และการบันทึกครั้งถัดไปเขียนลงตำแหน่งใหม่เสมอ)
   ถ้าบันทึก config ไม่สำเร็จ (เช่น ไม่มีสิทธิ์เขียนหรือดิสก์เต็ม) จะมีคำเตือนขึ้นหน้าจอพร้อม
   พาธและสาเหตุ และมีบรรทัด `WARN` ในรายงาน GUI แต่การสร้างไฟล์ผลลัพธ์ยังทำงานต่อจนจบ
@@ -70,7 +71,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~127 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~131 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -79,8 +80,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 127 passed / 37 skipped — มี core 31 ไฟล์: 163 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 164 passed
+- ไม่มี PDF: 131 passed / 37 skipped — มี core 31 ไฟล์: 167 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 168 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -105,20 +106,20 @@ scripts\run_tests.bat
 ผลลัพธ์:
 - `reports/junit.xml` (JUnit XML)
 - `reports/test_report.html` (HTML รายงาน)
-- `reports/coverage_html/` (branch coverage ของ `src/accel_csv/parser.py` + `src/accel_csv/model.py`)
+- `reports/coverage_html/` (branch coverage ของ `src/trb_converter/parser.py` + `src/trb_converter/model.py`)
 
 เทียบเท่ากับคำสั่ง manual:
 ```
 python -m ruff check .
 python -m ruff format --check .
 python -m compileall -q src tests
-python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-branch --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
+python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=trb_converter.model --cov-branch --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
 
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-127 passed / 37 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+131 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -126,13 +127,13 @@ python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
 | **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (163 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 164 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (167 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 168 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
   และ skip = 0 ก่อน (หรือแยก job ที่รันกับ PDF จริง)
-- CLI (`src/accel_csv/cli.py` / `app.py`) ถูกถอดออกแล้วใน #34 จึงไม่มีการวัด coverage ของ CLI;
+- CLI (`src/trb_converter/cli.py` / `app.py`) ถูกถอดออกแล้วใน #34 จึงไม่มีการวัด coverage ของ CLI;
   ถ้าเพิ่ม CLI กลับมาในอนาคตต้องวัดด้วย coverage แบบ subprocess (เช่น `COVERAGE_PROCESS_START`)
 
 ถ้าเครื่องเขียน temp ปกติไม่ได้ (เช่น sandbox ที่ `Temp\pytest-of-<user>` ถูกปฏิเสธสิทธิ์)
@@ -183,9 +184,9 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
   ที่ซ้ำทุกหน้าจะถูกข้ามไม่ให้ปนเป็น serial
 
 ## โครงสร้าง
-- `src/accel_csv/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
-- `src/accel_csv/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx
-- `src/accel_csv/gui.py` — Desktop GUI (tkinter) (`python -m accel_csv.gui`, entry point `accel-csv-gui`)
+- `src/trb_converter/parser.py` — อ่าน PDF, จับคู่ product + serial จากพิกัดคำ
+- `src/trb_converter/model.py` — รวมไฟล์, dedup, สร้าง matrix, เขียน CSV / xlsx
+- `src/trb_converter/gui.py` — Desktop GUI (tkinter) (`python -m trb_converter.gui`, entry point `trb-converter-gui`)
 - `tests/` — unit, property/fuzz, integration (integration ต้องมี PDF ใน `tests/fixtures/`;
   ส่วนเกินแบบ optional ดูใน `tests/fixtures_extra/` — วิธีเตรียมและกติกาดู
   [`tests/fixtures/README.md`](tests/fixtures/README.md))

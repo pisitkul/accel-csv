@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from accel_csv.model import parse_many
+from trb_converter.model import parse_many
 
 EXTRA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures_extra")
 BASELINE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures_extra_baseline.json")

@@ -23,7 +23,8 @@ from .model import (
 )
 
 # appauthor=False avoids a duplicated app name on Windows; roaming=True maps to %APPDATA%.
-CONFIG_PATH = os.path.join(user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
+CONFIG_PATH = os.path.join(user_config_dir("trb-converter", appauthor=False, roaming=True), "gui_config.json")
+PREVIOUS_CONFIG_PATH = os.path.join(user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
 LEGACY_CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui_config.json")
 
 
@@ -32,12 +33,12 @@ VALID_FORMATS = ("csv", "xlsx")
 
 def load_config():
     path = CONFIG_PATH
-    if (
-        not os.path.exists(path)
-        and os.path.abspath(path) != os.path.abspath(LEGACY_CONFIG_PATH)
-        and os.path.exists(LEGACY_CONFIG_PATH)
-    ):
-        path = LEGACY_CONFIG_PATH
+    for candidate in (PREVIOUS_CONFIG_PATH, LEGACY_CONFIG_PATH):
+        if os.path.exists(path):
+            break
+        if os.path.exists(candidate):
+            path = candidate
+            break
     try:
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)

@@ -37,7 +37,7 @@ assignees: ""
 
 - OS:
 - Python version (`python --version`):
-- อาการเกิดกับ: GUI (`src/accel_csv/gui.py`)
+- อาการเกิดกับ: GUI (`src/trb_converter/gui.py`)
 - ไฟล์ PDF มีลักษณะพิเศษอะไร (multi-page, serial ข้ามหน้า, Request_No. ซ้ำ):
 
 **ข้อมูลเพิ่มเติม**

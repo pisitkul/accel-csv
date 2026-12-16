@@ -16,7 +16,7 @@ import platformdirs
 import pytest
 from conftest import FIXTURES_PRESENT
 
-from accel_csv import gui
+from trb_converter import gui
 
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "TRB018326080800044-Tranfer.pdf")
 TRB = "TRB018326070900302"
@@ -917,9 +917,9 @@ def test_running_module_as_main_calls_main(tmp_path, monkeypatch, tk_root):
     _fresh_children(tk_root)
 
     with warnings.catch_warnings():
-        # runpy warns because accel_csv.gui is already imported by this test module.
+        # runpy warns because trb_converter.gui is already imported by this test module.
         warnings.simplefilter("ignore", RuntimeWarning)
-        runpy.run_module("accel_csv.gui", run_name="__main__")
+        runpy.run_module("trb_converter.gui", run_name="__main__")
 
     assert mainloop_calls == ["mainloop"]
     _fresh_children(tk_root)

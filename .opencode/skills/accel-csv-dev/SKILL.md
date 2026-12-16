@@ -11,9 +11,9 @@ description: Use when changing code, tests, or docs in the accel-csv repository 
 
 | ไฟล์ | หน้าที่ |
 | --- | --- |
-| `src/accel_csv/parser.py` | pdfplumber อ่าน word แล้ว parse ตามพิกัด x — ดู skill `pdf-transfer-parser` ก่อนแก้ |
-| `src/accel_csv/model.py` | รวมผลหลายไฟล์, dedup, สร้าง matrix, เขียน csv/xlsx |
-| `src/accel_csv/gui.py` | tkinter GUI (จำไฟล์ล่าสุดใน `gui_config.json`, default output = Downloads) |
+| `src/trb_converter/parser.py` | pdfplumber อ่าน word แล้ว parse ตามพิกัด x — ดู skill `pdf-transfer-parser` ก่อนแก้ |
+| `src/trb_converter/model.py` | รวมผลหลายไฟล์, dedup, สร้าง matrix, เขียน csv/xlsx |
+| `src/trb_converter/gui.py` | tkinter GUI (จำไฟล์ล่าสุดใน `gui_config.json`, default output = Downloads) |
 | `tests/` | conftest มี helper `word(x0, text, top)` สำหรับสร้าง word dict ปลอม |
 
 ## Invariants ที่ห้ามพัง
