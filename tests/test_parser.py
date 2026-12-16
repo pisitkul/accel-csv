@@ -1,8 +1,10 @@
 import random
+import sys
+from types import SimpleNamespace
 
 from conftest import word
 
-from accel_csv.parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words
+from accel_csv.parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words, parse_pdf
 
 
 def anchor_row(top, num, code):
@@ -169,6 +171,69 @@ def test_anchor_resets_previous_collector():
         "CO6-011514": ["TCNCX0001", "TCNCX0002"],
         "MNL-002512": [],
     }
+
+
+def table_header(top):
+    """Repeated table header row, including the slightly-offset Barcode cell."""
+    return [
+        word(26, "No.", top),
+        word(58, "Product", top),
+        word(100.1, "Code", top),
+        word(146, "Barcode", top + 1.0),
+        word(265.4, "Product", top),
+        word(307.5, "Name", top),
+        word(378.7, "Order", top),
+        word(419.5, "Ship", top),
+        word(461, "Transfer", top),
+        word(506, "No.", top),
+        word(538.9, "Status", top),
+    ]
+
+
+class _FakePage:
+    def __init__(self, words):
+        self._words = words
+
+    def extract_words(self, **_kwargs):
+        return self._words
+
+
+class _FakePdf:
+    def __init__(self, pages):
+        self.pages = pages
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def fake_pdfplumber(monkeypatch, pages):
+    fake = SimpleNamespace(open=lambda _path: _FakePdf([_FakePage(p) for p in pages]))
+    monkeypatch.setitem(sys.modules, "pdfplumber", fake)
+
+
+def test_serials_continue_on_next_page_without_repeated_anchor(monkeypatch):
+    page1 = anchor_row(780, 1, "CO6-011514") + serial_line(792, [(86, ":SPF64Q8WL")])
+    page2 = [*table_header(60), word(86, "SPF64Q8AU", 100), word(160, "SPF64Q8BV", 100)]
+    fake_pdfplumber(monkeypatch, [page1, page2])
+
+    result, warnings = parse_pdf("unused.pdf")
+
+    assert result == {"CO6-011514": ["SPF64Q8WL", "SPF64Q8AU", "SPF64Q8BV"]}
+    assert warnings == []
+
+
+def test_serial_list_starts_on_next_page_after_anchor_only_page(monkeypatch):
+    page1 = anchor_row(780, 1, "CO6-010744")
+    page2 = table_header(60) + serial_line(100, [(86, ":SPF64Q8AU"), (160, "SPF64Q8BV")])
+    fake_pdfplumber(monkeypatch, [page1, page2])
+
+    result, warnings = parse_pdf("unused.pdf")
+
+    assert result == {"CO6-010744": ["SPF64Q8AU", "SPF64Q8BV"]}
+    assert warnings == []
 
 
 def test_fuzz_random_layouts_keep_invariants():

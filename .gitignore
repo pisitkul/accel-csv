@@ -7,6 +7,7 @@ dist/
 .pytest_cache/
 reports/
 tests/fixtures/*.pdf
+tests/fixtures_extra/*.pdf
 accel_*.csv
 .coverage
 .ruff_cache/
