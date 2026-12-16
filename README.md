@@ -2,7 +2,7 @@
 
 ![tests](https://github.com/pisitkul/accel-csv/actions/workflows/tests.yml/badge.svg)
 
-แปลง PDF ใบโอนสินค้า (`TRB*.pdf`) หลายไฟล์ ให้เป็น CSV ไฟล์เดียวในรูปแบบเมทริกซ์
+แปลง PDF ใบโอนสินค้า (`TRB*.pdf`) หลายไฟล์ ให้เป็น CSV หรือ XLSX ไฟล์เดียวในรูปแบบเมทริกซ์
 (คอลัมน์ = Product Code / SKU, แถว = Serial ตามคอลัมน์ของสินค้านั้น) — ไม่มีคอลัมน์ order
 
 ## ความต้องการ
@@ -14,18 +14,35 @@
 ## วิธีใช้
 
 ### GUI
-ดับเบิ้ลคลิก `scripts\run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> กด "สร้าง CSV"
+ดับเบิ้ลคลิก `scripts\run_gui.bat` แล้วเลือกไฟล์/โฟลเดอร์ PDF -> เลือกโฟลเดอร์ปลายทาง
+-> เลือกรูปแบบ CSV หรือ XLSX -> กด "สร้างไฟล์"
 
 หรือรันตรง: `python -m accel_csv.gui` (หรือ `accel-csv-gui` หลัง `pip install -e .`)
 
-ตัวเลือกเพิ่มเติมในหน้า GUI: สร้างไฟล์ Excel (`.xlsx`) และลิสต์ยาว 2 คอลัมน์ `SKU,SN`
+- **โฟลเดอร์ปลายทาง**: ช่องพาธเป็น read-only เปลี่ยนได้ผ่านปุ่ม `...` (dialog) เท่านั้น
+  ครั้งแรกเริ่มที่ `Downloads` และจำโฟลเดอร์ล่าสุดไว้ (`output_dir`) ถ้าโฟลเดอร์ว่างหรือ
+  ไม่มีอยู่จริงตอน generate จะแจ้งเตือนและไม่เริ่มทำงาน
+- **รูปแบบผลลัพธ์**: ต้องเลือก **CSV หรือ XLSX อย่างใดอย่างหนึ่ง** (radio) ก่อน generate
+  ค่าเริ่มต้นใช้ค่าที่บันทึกไว้ (`format`) ถ้ายังไม่เคยเลือกต้องเลือกเอง ถ้ายังไม่เลือกจะแจ้งเตือน
+  และไม่เริ่มทำงาน — เขียนเฉพาะนามสกุลที่เลือกเท่านั้น
+- **ลิสต์ยาว (SKU, SN)**: ติ๊กเพื่อเพิ่ม — CSV จะได้ `<ชื่อฐาน>_long.csv` ส่วน XLSX จะเพิ่มชีต
+  `Long` ในไฟล์เดียวกัน
+- **ชื่อไฟล์**: ใช้เลข `Request_No.` (`TRB` 15 หลัก) จากเนื้อ PDF
+  - ทุกไฟล์มีเลข TRB เดียวกัน (รวม multipart) -> `<TRB>.<ext>`
+  - มีหลายเลข TRB -> `merged_<TRB เรียง ascending คั่นด้วย _>.<ext>`
+  - ไม่พบเลข TRB: PDF เดียวใช้ชื่อไฟล์ PDF เดิม (ตัด `.pdf`); หลายไฟล์หรือมีไฟล์ที่หาไม่พบ
+    อย่างน้อย 1 ไฟล์ -> `merged_<n>files.<ext>`
+  - หา TRB ไม่พบ/พบหลายเลขจะแสดง warning ในรายงาน
+- **กันชื่อซ้ำ**: ถ้ามีไฟล์ชื่อเดียวกันอยู่แล้วจะเติม `(1)`, `(2)`, ... ต่อท้ายชื่อฐาน
+  (`<ชื่อฐาน>(1).csv`, `<ชื่อฐาน>(1).xlsx`, `<ชื่อฐาน>(1)_long.csv`)
+  โดยไม่ถามยืนยันและไม่เขียนทับไฟล์เดิม รายงานจะแสดงพาธไฟล์ผลลัพธ์จริงหลัง resolve
+- **config**: บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`), `long` (0/1);
+  config เก่าที่มีคีย์ `output`/`xlsx` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
 
-หมายเหตุ: เปิดใหม่รายการไฟล์เริ่มว่าง (ไม่ค้างไฟล์เก่า) ไฟล์ผลลัพธ์เริ่มต้นจะอยู่ที่
-โฟลเดอร์ `Downloads` เปลี่ยนที่เก็บเองได้ด้วยช่อง "ไฟล์ผลลัพธ์" หรือปุ่ม `...`
-และพาธจะถูกจำไว้ครั้งถัดไป
+หมายเหตุ: เปิดใหม่รายการไฟล์เริ่มว่าง (ไม่ค้างไฟล์เก่า)
 
-ปุ่ม "เปิดโฟลเดอร์ผลลัพธ์" จะเปิดโฟลเดอร์ของไฟล์นั้นจริง ถ้าโฟลเดอร์หายหรือเปิดไม่ได้
-จะมีข้อความแจ้งแทนการเงียบ
+ปุ่ม "เปิดโฟลเดอร์ผลลัพธ์" จะเปิดโฟลเดอร์ของไฟล์ผลลัพธ์ล่าสุด ถ้ายังไม่มีจะเปิดโฟลเดอร์
+ที่เลือกไว้ (หรือ `Downloads`) ถ้าโฟลเดอร์หายหรือเปิดไม่ได้จะมีข้อความแจ้งแทนการเงียบ
 
 ## เทส
 ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
@@ -34,7 +51,7 @@
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 24 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~64 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~98 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -43,7 +60,7 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: ~64 passed / 29 skipped — มี PDF ครบ: ~93 passed
+- ไม่มี PDF: ~98 passed / 29 skipped — มี PDF ครบ: ~127 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว
 - เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
@@ -51,9 +68,10 @@ python -m pytest -q
   (ถอน `openpyxl` แล้วรัน suite ทั้งชุด — เทสต์ที่ต้องใช้ openpyxl จะ skip
   ส่วน `test_write_xlsx_without_openpyxl` ยังรันและยืนยันข้อความ error)
 - GUI (`tests/test_gui.py`) ทดสอบแบบ widget จริง headless (window ถูกซ่อน):
-  เปิด App จริง, เลือก/ลบไฟล์, ยืนยันการทับไฟล์, รัน generate() จนจบผ่าน mainloop() จริง
-  (worker thread จริง), และเรียก main() ยืนยันเปิดได้ไม่ crash —
-  ถ้าเครื่องไม่มี display/Tcl จะ skip ทั้งไฟล์อัตโนมัติ
+  เปิด App จริง, ช่องโฟลเดอร์ read-only เปลี่ยนผ่าน dialog, บังคับเลือกรูปแบบ,
+  เขียน CSV/XLSX ตามที่เลือก, กันชื่อซ้ำด้วย `(1)`/`(2)` โดยไม่ถามทับ,
+  รัน generate() จนจบผ่าน mainloop() จริง (worker thread จริง),
+  และเรียก main() ยืนยันเปิดได้ไม่ crash — ถ้าเครื่องไม่มี display/Tcl จะ skip ทั้งไฟล์อัตโนมัติ
 
 ## คุณภาพโค้ด + รายงานเทสต์
 รันทั้งหมดทีเดียว (lint -> compileall -> pytest พร้อม gen report):
@@ -73,18 +91,18 @@ python -m compileall -q src tests
 python -m pytest --junitxml=reports\junit.xml --cov=accel_csv.parser --cov=accel_csv.model --cov-branch --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
 
-### Coverage baseline (วัดเมื่อ 2026-12-15, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
+### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-64 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
+98 passed / 29 skipped) — coverage ครอบเฉพาะ `accel_csv.parser` + `accel_csv.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `model.py` | 87 | 0 | 30 | 1 | 99% |
+| `model.py` | 105 | 0 | 36 | 1 | 99% |
 | `parser.py` | 76 | 8 | 42 | 0 | 88% |
-| **TOTAL** | **163** | **8** | **72** | **1** | **94%** |
+| **TOTAL** | **181** | **8** | **78** | **1** | **94%** |
 
-ถ้ามี PDF fixture ครบ 24 ไฟล์ (93 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+ถ้ามี PDF fixture ครบ 24 ไฟล์ (127 passed / 0 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 24 ไฟล์
