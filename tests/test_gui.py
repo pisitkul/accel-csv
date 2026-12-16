@@ -191,6 +191,58 @@ def test_output_dir_entry_is_readonly_and_changes_only_via_dialog(tmp_path, app,
     assert instance.out_dir_entry.get() == str(chosen)
 
 
+@pytest.mark.parametrize("current_kind", ["empty", "missing"])
+def test_pick_output_dir_omits_initialdir_when_current_unusable(tmp_path, app, monkeypatch, current_kind):
+    _root, instance = app
+    instance.out_dir_var.set("" if current_kind == "empty" else str(tmp_path / "missing"))
+    seen = []
+
+    def fake_dialog(**kwargs):
+        seen.append(kwargs)
+        return str(tmp_path)
+
+    monkeypatch.setattr(gui.filedialog, "askdirectory", fake_dialog)
+    instance.pick_output_dir()
+
+    assert seen
+    assert "initialdir" not in seen[0]
+    assert instance.out_dir_var.get() == str(tmp_path)
+
+
+def test_pick_output_dir_cancel_keeps_current_and_last_output(tmp_path, app, monkeypatch):
+    _root, instance = app
+    current = tmp_path / "current"
+    current.mkdir()
+    instance.out_dir_var.set(str(current))
+    instance._last_output = str(current / "out.csv")
+    seen = []
+
+    def fake_dialog(**kwargs):
+        seen.append(kwargs)
+        return ""
+
+    monkeypatch.setattr(gui.filedialog, "askdirectory", fake_dialog)
+    instance.pick_output_dir()
+
+    assert seen[0]["initialdir"] == str(current)
+    assert instance.out_dir_var.get() == str(current)
+    assert instance._last_output == str(current / "out.csv")
+
+
+def test_pick_output_dir_same_folder_keeps_last_output(tmp_path, app, monkeypatch):
+    _root, instance = app
+    current = tmp_path / "current"
+    current.mkdir()
+    instance.out_dir_var.set(str(current))
+    instance._last_output = str(current / "out.csv")
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **_kwargs: str(current))
+
+    instance.pick_output_dir()
+
+    assert instance.out_dir_var.get() == str(current)
+    assert instance._last_output == str(current / "out.csv")
+
+
 def test_pick_output_dir_clears_stale_last_output(tmp_path, app, monkeypatch):
     _root, instance = app
     instance._last_output = str(tmp_path / "old" / "old.csv")

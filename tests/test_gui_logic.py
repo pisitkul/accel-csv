@@ -268,6 +268,12 @@ def test_build_base_name_single_missing_trb_falls_back_to_pdf_name():
     assert warnings
 
 
+def test_build_base_name_single_missing_trb_without_pdf_suffix_keeps_name():
+    base, warnings = gui.build_base_name(["note.txt"], {"note.txt": None})
+    assert base == "note.txt"
+    assert warnings
+
+
 def test_build_base_name_multiple_all_missing_trb():
     paths = ["a.pdf", "b.pdf", "c.pdf"]
     base, warnings = gui.build_base_name(paths, {})
@@ -328,6 +334,34 @@ def test_resolve_output_paths_xlsx_existing_increments(tmp_path):
     main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "xlsx", with_long=True)
     assert main == str(tmp_path / "TRB1(1).xlsx")
     assert long_path is None
+
+
+def test_resolve_output_paths_accepts_injected_exists_predicate(tmp_path):
+    taken = {os.path.join(str(tmp_path), "TRB1.csv")}
+    main, long_path = gui.resolve_output_paths(str(tmp_path), "TRB1", "csv", exists=lambda path: path in taken)
+    assert main == os.path.join(str(tmp_path), "TRB1(1).csv")
+    assert long_path is None
+
+
+def test_refresh_list_without_status_attribute_is_safe():
+    class FakeListbox:
+        def __init__(self):
+            self.items = []
+
+        def delete(self, *_args):
+            self.items.clear()
+
+        def insert(self, _index, value):
+            self.items.append(value)
+
+    fake = gui.App.__new__(gui.App)
+    fake.pdf_paths = [os.path.join("dir", "a.pdf"), os.path.join("dir", "b.pdf")]
+    fake.listbox = FakeListbox()
+
+    fake._refresh_list()
+
+    assert fake.listbox.items == ["a.pdf", "b.pdf"]
+    assert not hasattr(fake, "status")
 
 
 def test_resolve_output_paths_rejects_unknown_format(tmp_path):
