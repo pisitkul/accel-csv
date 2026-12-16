@@ -6,6 +6,8 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from platformdirs import user_config_dir
+
 from .model import (
     build_matrix,
     extract_trb,
@@ -17,15 +19,24 @@ from .model import (
     write_xlsx,
 )
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui_config.json")
+# appauthor=False avoids a duplicated app name on Windows; roaming=True maps to %APPDATA%.
+CONFIG_PATH = os.path.join(user_config_dir("accel-csv", appauthor=False, roaming=True), "gui_config.json")
+LEGACY_CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui_config.json")
 
 
 VALID_FORMATS = ("csv", "xlsx")
 
 
 def load_config():
+    path = CONFIG_PATH
+    if (
+        not os.path.exists(path)
+        and os.path.abspath(path) != os.path.abspath(LEGACY_CONFIG_PATH)
+        and os.path.exists(LEGACY_CONFIG_PATH)
+    ):
+        path = LEGACY_CONFIG_PATH
     try:
-        with open(CONFIG_PATH, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
     except Exception:
         return {}
@@ -34,6 +45,8 @@ def load_config():
 
 def save_config(cfg):
     try:
+        parent = os.path.dirname(os.path.abspath(CONFIG_PATH))
+        os.makedirs(parent, exist_ok=True)
         with open(CONFIG_PATH, "w", encoding="utf-8") as handle:
             json.dump(cfg, handle, ensure_ascii=False, indent=2)
     except Exception:
