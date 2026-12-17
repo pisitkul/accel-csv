@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-17
 
 First release — converts stock-transfer PDFs (`TRB*.pdf`) into a SKU × Serial matrix (CSV/XLSX).
 *(release แรก — แปลง PDF ใบโอนเป็นตาราง SKU × Serial ส่งออก CSV/XLSX)*
@@ -32,5 +32,3 @@ First release — converts stock-transfer PDFs (`TRB*.pdf`) into a SKU × Serial
 - Cross-page serials now counted in full (issue #1) *(serial ข้ามหน้าครบแล้ว)*
 - "Open output folder" opens the right folder *(เปิดโฟลเดอร์ผลลัพธ์ถูกต้อง)*
 - `run_gui.bat` / `run_tests.bat` exit-code fixes
-
-*Internal changes (CI jobs, fixture baselines) — see Full Changelog below. (งาน internal ดู Full Changelog)*
