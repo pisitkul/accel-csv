@@ -49,6 +49,8 @@ Workflow `.github/workflows/release.yml` จะ build บน `windows-latest` �
 (ต้องตรงกับ `__version__`) แล้วแนบ installer เข้า GitHub Release; รันแบบ manual ผ่าน
 `workflow_dispatch` จะได้ artifact `windows-installer` โดยไม่สร้าง release
 
+GUI แสดง version จาก `__version__` ในชื่อหน้าต่าง: `PDF -> SKU x Serial CSV / XLSX v<version>`
+
 ## Smoke test GUI / exe (optional)
 
 ไม่รันใน PR gate — ใช้ตรวจ startup/packaging ก่อนปล่อยรุ่นบน Windows (stdlib เท่านั้น ไม่เพิ่ม dependency):
@@ -77,6 +79,8 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 - **โฟลเดอร์ปลายทาง**: ช่องพาธเป็น read-only เปลี่ยนได้ผ่านปุ่ม `...` (dialog) เท่านั้น
   ครั้งแรกเริ่มที่ `Downloads` และจำโฟลเดอร์ล่าสุดไว้ (`output_dir`) ถ้าโฟลเดอร์ว่างหรือ
   ไม่มีอยู่จริงตอน generate จะแจ้งเตือนและไม่เริ่มทำงาน
+- **version**: ชื่อหน้าต่างแสดง `PDF -> SKU x Serial CSV / XLSX v<version>` โดยดึงจาก
+  `__version__` ของแพ็กเกจ
 - **รูปแบบผลลัพธ์**: ต้องเลือก **CSV หรือ XLSX อย่างใดอย่างหนึ่ง** (radio) ก่อน generate
   ค่าเริ่มต้นใช้ค่าที่บันทึกไว้ (`format`) ถ้ายังไม่เคยเลือกต้องเลือกเอง ถ้ายังไม่เลือกจะแจ้งเตือน
   และไม่เริ่มทำงาน — เขียนเฉพาะนามสกุลที่เลือกเท่านั้น
@@ -171,7 +175,7 @@ print("\n".join(lines))
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~208 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~209 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -180,8 +184,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 208 passed / 37 skipped — มี core 31 ไฟล์: 244 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 245 passed
+- ไม่มี PDF: 209 passed / 37 skipped — มี core 31 ไฟล์: 245 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 246 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -190,7 +194,8 @@ python -m pytest -q
   (ถอน `openpyxl` แล้วรัน suite ทั้งชุด — เทสต์ที่ต้องใช้ openpyxl จะ skip
   ส่วน `test_write_xlsx_without_openpyxl` ยังรันและยืนยันข้อความ error)
 - GUI (`tests/test_gui.py`) ทดสอบแบบ widget จริง headless (window ถูกซ่อน):
-  เปิด App จริง, ช่องโฟลเดอร์ read-only เปลี่ยนผ่าน dialog, บังคับเลือกรูปแบบ,
+  เปิด App จริง, ชื่อหน้าต่างแสดง version จาก `__version__`,
+  ช่องโฟลเดอร์ read-only เปลี่ยนผ่าน dialog, บังคับเลือกรูปแบบ,
   เขียน CSV/XLSX ตามที่เลือก, กันชื่อซ้ำด้วย `(1)`/`(2)` โดยไม่ถามทับ,
   รัน generate() จนจบผ่าน mainloop() จริง (worker thread จริง), error path ของ generate
   (สถานะผิดพลาด, ปุ่มกลับมาใช้ได้, `_last_output` ไม่ถูกตั้ง), progress ต่อไฟล์,
@@ -220,7 +225,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 
 ### Coverage baseline (วัดเมื่อ 2026-12-17, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
-ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 208 passed / 37 skipped) —
+ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 209 passed / 37 skipped) —
 coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
@@ -229,8 +234,8 @@ coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.mod
 | `parser.py` | 257 | 0 | 130 | 0 | 100% |
 | **TOTAL** | **442** | **4** | **184** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (244 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 245 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (245 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 246 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์

@@ -1,5 +1,4 @@
 import importlib.util
-import re
 import subprocess
 from pathlib import Path
 
@@ -243,11 +242,11 @@ def test_main_reports_smoke_error_and_returns_one(monkeypatch, capsys):
 
 
 def test_default_title_matches_gui_window_title():
+    from trb_converter import __version__, gui
+
     smoke = load_smoke_module()
-    gui_text = (ROOT / "src" / "trb_converter" / "gui.py").read_text(encoding="utf-8")
-    match = re.search(r'root\.title\("([^"]+)"\)', gui_text)
-    assert match is not None
-    assert match.group(1) == smoke.DEFAULT_WINDOW_TITLE
+    assert f"{smoke.DEFAULT_WINDOW_TITLE} v{__version__}" == gui.WINDOW_TITLE
+    assert smoke.window_matches(gui.WINDOW_TITLE, smoke.DEFAULT_WINDOW_TITLE)
 
 
 def test_run_smoke_terminates_process_when_window_never_appears(monkeypatch):

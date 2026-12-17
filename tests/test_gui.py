@@ -16,7 +16,7 @@ import platformdirs
 import pytest
 from conftest import FIXTURES_PRESENT
 
-from trb_converter import gui
+from trb_converter import __version__, gui
 
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "TRB018326080800044-Tranfer.pdf")
 TRB = "TRB018326070900302"
@@ -173,6 +173,12 @@ def test_construction_zero_files_shows_count(app):
     assert instance.status.cget("text") == "0 ไฟล์"
     assert instance.listbox.size() == 0
     assert str(instance.go_btn.cget("state")) == "normal"
+
+
+def test_window_title_shows_package_version(app):
+    root, _instance = app
+    assert root.title() == gui.WINDOW_TITLE
+    assert root.title() == f"PDF -> SKU x Serial CSV / XLSX v{__version__}"
 
 
 def test_construction_ignores_saved_last_files(tmp_path, monkeypatch, tk_root):
