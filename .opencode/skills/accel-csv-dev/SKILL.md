@@ -54,6 +54,19 @@ python -m pytest -q
   หลัง merge ต้องปิดเอง: `gh issue close <n> --reason completed` พร้อม comment อ้าง PR + merge commit
   (ถ้าทำงานถึงขั้นเปิด PR ให้แจ้ง owner ว่าเป็นขั้นตอนที่เหลือ)
 
+## Docs & skill ที่ต้องอัปเดตเมื่อแก้
+
+อัปเดตเอกสาร/skill ใน PR เดียวกับโค้ด (ไม่รอ reviewer เป็นด่านหลัง) — ถ้าต้องเขียน/แก้ skill
+ให้โหลด global skill `skill-creator` ก่อน:
+
+| ถ้าเปลี่ยน... | ต้องอัปเดต |
+| --- | --- |
+| พฤติกรรม/วิธีใช้ GUI | `README.md` (จำนวนเทสต์/คำสั่งติดตั้งด้วย) |
+| parser layout / extracted data / fixture baseline | `tests/fixtures/README.md` + skill `pdf-transfer-parser` (ถ้าแตะ `src/trb_converter/parser.py`) |
+| gate / branch / commit / PR flow | `CONTRIBUTING.md` |
+| release / version / user-facing change | `__version__` (`src/trb_converter/__init__.py`) + `CHANGELOG.md` ตาม `CONTRIBUTING.md` หัวข้อ Release (ตอน release ไม่ใช่ทุก PR) |
+| workflow ของ agent / เกณฑ์ review | `.opencode/commands/*`, `.opencode/skills/*`, `.opencode/agents/*` (skill → ใช้ global `skill-creator`) |
+
 ## ข้อควรระวัง
 
 - อย่า commit `tests/fixtures/*.pdf`, CSV ผลลัพธ์, `gui_config.json`, `reports/`

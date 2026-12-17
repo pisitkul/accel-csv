@@ -37,7 +37,11 @@ Issue: **#$ARGUMENTS**
 1. Read the relevant module(s) first — do not rewrite whole files.
 2. Minimum change that satisfies the acceptance criteria; keep the existing style (`OrderedDict`, `utf-8-sig`, lazy imports, per-file error isolation).
 3. For bugs: write or extend a failing test first (use `systematic-debugging`), then fix the root cause. Do not widen parser thresholds to fit one PDF.
-4. Update docs/tests that the change makes stale.
+4. Update docs, tests, and skills that the change makes stale in the same PR — use the
+   "Docs & skill ที่ต้องอัปเดตเมื่อแก้" map in skill `accel-csv-dev` to check every affected file
+   (`README.md`, `tests/fixtures/README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.opencode/skills/*`,
+   and `.opencode/agents/*` if review criteria change). When writing or editing a skill, load the
+   global `skill-creator` skill first.
 5. Stage specific files only; review `git diff --cached` before committing.
 
 ## 4. Gates (must pass)
