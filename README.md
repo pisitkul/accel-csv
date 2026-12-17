@@ -61,7 +61,8 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 ```
 
 สคริปต์จะเปิด process, รอ top-level window ที่ title มี `PDF -> SKU x Serial CSV / XLSX`
-(เปลี่ยนได้ด้วย `--title`), ส่ง `WM_CLOSE`, แล้วรอปิดจนจบ — exit 0 เมื่อปิดสะอาด
+แบบ substring (title จริงมี ` v<version>` ต่อท้าย; เปลี่ยน pattern ได้ด้วย `--title`),
+ส่ง `WM_CLOSE`, แล้วรอปิดจนจบ — exit 0 เมื่อปิดสะอาด
 ถ้าไม่มีหน้าต่างหรือปิดไม่สำเร็จจะ fail พร้อมบอก timeout/หน้าต่างที่เห็น
 
 หรือรัน workflow `smoke` แบบ manual (`workflow_dispatch`) ซึ่งจะ build installer,
