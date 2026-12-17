@@ -67,7 +67,7 @@ def _extract_ship_counts(lines):
             continue
         ship = None
         for candidate_top in tops:
-            if not (top <= candidate_top <= top + SHIP_ROW_TOLERANCE):
+            if abs(candidate_top - top) > SHIP_ROW_TOLERANCE:
                 continue
             for x0, text in lines[candidate_top]:
                 if SHIP_X0_MIN <= x0 <= SHIP_X0_MAX and SHIP_RE.match(text):

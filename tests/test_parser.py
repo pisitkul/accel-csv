@@ -168,7 +168,7 @@ def test_rejected_serial_tokens_reported():
 
 def test_rejected_tokens_outside_serial_collection_not_reported():
     words = anchor_row(100, 1, "CO6-010744")
-    words += [word(160, "NOISE", 105)]
+    words += [word(160, "BAD@TOKEN", 105)]
     result, warnings = parse_page_words(words)
     assert result == {"CO6-010744": []}
     assert warnings == []
@@ -280,7 +280,7 @@ def test_serial_list_starts_on_next_page_after_anchor_only_page(monkeypatch):
     assert warnings == []
 
 
-def test_parse_pdf_reports_empty_serial_and_ship_mismatch(monkeypatch):
+def test_parse_pdf_reports_empty_serial_and_ship_mismatch(monkeypatch, tmp_path):
     page = []
     page += anchor_row(100, 1, "CO6-010744", ship=3)
     page += serial_line(112, [(86, ":S0001,"), (160, "S0002")])
@@ -289,7 +289,7 @@ def test_parse_pdf_reports_empty_serial_and_ship_mismatch(monkeypatch):
     page += serial_line(312, [(86, ":T0001,"), (160, "T0002,"), (240, "T0003")])
     fake_pdfplumber(monkeypatch, [page])
 
-    result, warnings = parse_pdf(r"C:\tmp\TRB-test.pdf")
+    result, warnings = parse_pdf(str(tmp_path / "TRB-test.pdf"))
 
     assert result == {
         "CO6-010744": ["S0001", "S0002"],
@@ -315,12 +315,28 @@ def test_parse_pdf_skips_ship_check_when_ship_missing(monkeypatch):
     assert warnings == []
 
 
-def test_parse_pdf_reports_rejected_tokens_with_filename(monkeypatch):
+def test_parse_pdf_reads_ship_above_anchor_line(monkeypatch):
+    page = anchor_row(100, 1, "CO6-010744", ship=2)
+    for item in page:
+        if item["x0"] == 422.0:
+            item["top"] = 99.5
+    page += serial_line(112, [(86, ":S0001")])
+    fake_pdfplumber(monkeypatch, [page])
+
+    result, warnings = parse_pdf("unused.pdf")
+
+    assert result == {"CO6-010744": ["S0001"]}
+    assert warnings == [
+        "unused.pdf: SKU CO6-010744: จำนวน serial 1 ไม่ตรงกับ Ship 2 (ขาด 1)",
+    ]
+
+
+def test_parse_pdf_reports_rejected_tokens_with_filename(monkeypatch, tmp_path):
     page = anchor_row(100, 1, "CO6-010744", ship=1)
     page += serial_line(112, [(86, ":GOOD0001,"), (170, "BAD@TOKEN")])
     fake_pdfplumber(monkeypatch, [page])
 
-    result, warnings = parse_pdf(r"C:\tmp\TRB-x.pdf")
+    result, warnings = parse_pdf(str(tmp_path / "TRB-x.pdf"))
 
     assert result == {"CO6-010744": ["GOOD0001"]}
     assert warnings == [
