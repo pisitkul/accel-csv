@@ -16,6 +16,11 @@ description: Use when modifying or debugging src/trb_converter/parser.py in acce
 | `CODE_RE = ^[A-Z]{2,4}\d?-\d{3,7}$` | รูปแบบรหัสสินค้า เช่น `CO6-010744`, `MNL-002265` |
 | `SERIAL_MARKER_X0_MIN, SERIAL_MARKER_X0_MAX = 55.0, 75.0` | ตำแหน่งคำว่า `Serial` |
 | `SERIAL_X0_MIN = 85.0` | serial token ต้องเริ่มที่ x0 ≥ 85 |
+| `SHIP_X0_MIN, SHIP_X0_MAX = 405.0, 445.0` | คอลัมน์ Ship (จำนวนสินค้า) ขวาสุดของตาราง |
+| `SHIP_RE = ^\d+$` | รูปแบบตัวเลข Ship ที่ใช้จับคู่ |
+| `SHIP_ROW_TOLERANCE = 6.0` | ระยะ `top` ที่ยอมให้จับ Ship ในแถวเดียวกับ Product |
+| `SERIAL_LINE_TOLERANCE = 20.0` | ระยะที่ถือว่า serial ยังอยู่ใน serial block เดิม (ต่อเนื่องข้ามบรรทัด) |
+| `DIAG_MAX_SAMPLES = 5` | จำนวน sample ที่โหมดวินิจฉัยรายงานต่อหมวด |
 | `MIN_SERIAL_LEN = 4` | กัน token ขยะสั้น ๆ |
 | `TOK_RE = ^[A-Za-z0-9][A-Za-z0-9-]*$` | ตัวอักษร/ตัวเลข/ขีด เท่านั้น |
 | `HEADER_PRODUCT_X0_MIN/MAX = 50, 70`, `HEADER_CODE_X0_MIN/MAX = 85, 115` | ตรวจแถว table header ที่ซ้ำทุกหน้า (`Product` x≈58 + `Code` x≈100) |
@@ -47,6 +52,16 @@ fixture จริงในชุด core 31 ไฟล์มี layout นี้�
 (50→53 serials), `TRB018326080800010-Tranfer (3).pdf` (154→174) และอีก 7 ไฟล์ที่คัดเข้า core
 จาก extended corpus (`TRB...080900004`, `081500011`, `082500030`, `082700161`, `091100199`,
 `102400035 (1)`, `111200031`); รวม core 31 ไฟล์ 190→207 products / 1510→2378 serials
+
+## Ship-count validation + โหมดวินิจฉัย
+
+- `_extract_ship_counts(lines)` อ่านจำนวน Ship (x 405–445, `SHIP_RE`) ที่แถวเดียวกับ Product
+  (`SHIP_ROW_TOLERANCE`) แล้วสะสมลง `state["ship_counts"]` (OrderedDict product→Ship) ต่อเนื่องข้ามหน้า;
+  `src/trb_converter/model.py` เอาไปเทียบกับจำนวน serial หลัง dedup → warning `ขาด`/`เกิน` (ถ้าอ่าน Ship ไม่ได้ให้ข้ามการตรวจ)
+- `diagnose_page_words(words, state=None)` — read-only: นับ layout candidates (code / marker / token)
+  ต่อหน้า ไม่ parse เป็น product/serial; ใช้ `state` ร่วมเพื่อให้ serial ที่ต่อข้ามหน้ายังถูกรวม
+- `diagnose_pdf(path)` + `format_diagnostic(diagnostic)` — ใช้ใน dry-run ของ GUI (โหมดวินิจฉัย)
+  เพื่อ preview products/serials + เตือน layout ก่อน export
 
 ## เทสต์
 
