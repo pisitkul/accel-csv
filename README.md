@@ -59,7 +59,9 @@ GUI แสดง version จาก `__version__` ในชื่อหน้า�
 Cloudflare R2 สอง key (ไม่ทำตอน `workflow_dispatch`):
 
 - `TRBConverter-Setup-latest.exe` — อัปเดตทับทุก release ทำให้ URL เดิมชี้เวอร์ชันล่าสุดเสมอ
+  (`Cache-Control: no-cache` เพื่อไม่ให้ browser/CDN ค้างไฟล์เก่า)
 - `TRBConverter-Setup-<version>.exe` — เก็บแยกตามเวอร์ชันสำหรับ archive/rollback
+  (`Cache-Control: public, max-age=31536000, immutable`)
 
 ตั้งค่าครั้งแรก (เจ้าของ repo ทำครั้งเดียว):
 

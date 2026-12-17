@@ -29,7 +29,7 @@ jobs:
 
       - name: Validate tag matches package version
         id: version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $version = python -c "import sys; sys.path.insert(0, 'scripts'); import build_installer; print(build_installer.read_version())"
@@ -49,7 +49,7 @@ jobs:
           path: dist/installer/TRBConverter-Setup-*.exe
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,7 +63,7 @@ jobs:
           gh release upload $tag $installer --clobber
 
       - name: Publish installer to Cloudflare R2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -80,14 +80,14 @@ jobs:
             Write-Error "Installer not found: $installer"
             exit 1
           }
-          $names = @(
-            "TRBConverter-Setup-$env:INSTALLER_VERSION.exe",
-            "TRBConverter-Setup-latest.exe"
+          $targets = @(
+            @{ Name = "TRBConverter-Setup-$env:INSTALLER_VERSION.exe"; CacheControl = "public, max-age=31536000, immutable" },
+            @{ Name = "TRBConverter-Setup-latest.exe"; CacheControl = "no-cache" }
           )
-          foreach ($name in $names) {
-            npx --yes wrangler@4 r2 object put "$env:R2_BUCKET/$name" --file $installer --remote
+          foreach ($target in $targets) {
+            npx --yes wrangler@4.175.0 r2 object put "$env:R2_BUCKET/$($target.Name)" --file "$installer" --remote --cache-control $target.CacheControl
             if ($LASTEXITCODE -ne 0) {
-              Write-Error "Cloudflare R2 upload failed for $name"
+              Write-Error "Cloudflare R2 upload failed for $($target.Name)"
               exit $LASTEXITCODE
             }
           }

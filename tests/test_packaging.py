@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import shutil
 import struct
 from pathlib import Path
@@ -112,18 +113,34 @@ def test_release_workflow_builds_and_publishes_installer():
 
 def test_release_workflow_publishes_installer_to_cloudflare_r2():
     workflow = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-    step = workflow.split("- name: Publish installer to Cloudflare R2", 1)[1]
+    tag_push = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+    steps = workflow.split("\n      - ")
+    validate = next(step for step in steps if step.startswith("name: Validate tag matches package version"))
+    publish = next(step for step in steps if step.startswith("name: Publish installer to Cloudflare R2"))
 
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in step
-    assert "secrets.CLOUDFLARE_API_TOKEN" in step
-    assert "secrets.CLOUDFLARE_ACCOUNT_ID" in step
-    assert "vars.CLOUDFLARE_R2_BUCKET || 'accel-csv'" in step
-    assert "steps.version.outputs.version" in step
-    assert "r2 object put" in step
-    assert "--remote" in step
-    assert '"TRBConverter-Setup-$env:INSTALLER_VERSION.exe"' in step
-    assert '"TRBConverter-Setup-latest.exe"' in step
-    assert "skipping R2 upload" in step
+    assert "id: version" in validate
+    assert tag_push in validate
+    assert '"version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT' in validate
+    assert "-Append" in validate
+
+    assert tag_push in publish
+    assert "secrets.CLOUDFLARE_API_TOKEN" in publish
+    assert "secrets.CLOUDFLARE_ACCOUNT_ID" in publish
+    assert "vars.CLOUDFLARE_R2_BUCKET || 'accel-csv'" in publish
+    assert "steps.version.outputs.version" in publish
+    assert "npx --yes wrangler@4.175.0 r2 object put" in publish
+    assert '--file "$installer"' in publish
+    assert "--remote" in publish
+    assert "--cache-control" in publish
+    versioned_line = next(
+        line for line in publish.splitlines() if "INSTALLER_VERSION.exe" in line and "CacheControl" in line
+    )
+    assert "public, max-age=31536000, immutable" in versioned_line
+    latest_line = next(line for line in publish.splitlines() if "latest.exe" in line and "CacheControl" in line)
+    assert "no-cache" in latest_line
+    assert "exit $LASTEXITCODE" in publish
+    assert "skipping R2 upload" in publish
+    assert re.search(r"wrangler@\d+\.\d+\.\d+", publish)
 
 
 def test_build_script_read_version_matches_package():
