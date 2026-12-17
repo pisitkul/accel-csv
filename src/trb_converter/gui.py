@@ -16,7 +16,9 @@ from platformdirs import user_config_dir
 
 from .model import (
     build_matrix,
+    diagnose_many,
     extract_trb,
+    format_diagnostic_report,
     get_downloads_dir,
     merge,
     parse_many,
@@ -204,6 +206,10 @@ class App:
         tk.Radiobutton(fmtrow, text="Excel (.xlsx)", variable=self.format_var, value="xlsx").pack(
             side=tk.LEFT, padx=(6, 0)
         )
+        self.diag_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(fmtrow, text="โหมดวินิจฉัย (dry-run — ไม่เขียนไฟล์)", variable=self.diag_var).pack(
+            side=tk.LEFT, padx=(18, 0)
+        )
 
         runrow = tk.Frame(root, padx=10, pady=6)
         runrow.pack(fill=tk.X)
@@ -273,38 +279,59 @@ class App:
         if not self.pdf_paths:
             messagebox.showwarning("ยังไม่มีไฟล์", "กรุณาเลือกไฟล์ PDF ก่อน")
             return
+        diag_mode = bool(self.diag_var.get())
         out_dir = self.out_dir_var.get().strip()
-        if not out_dir or not os.path.isdir(out_dir):
-            messagebox.showwarning("ไม่พบโฟลเดอร์", f"ไม่พบโฟลเดอร์ปลายทาง:\n{out_dir or '(ว่าง)'}")
-            return
         fmt = self.format_var.get()
-        if fmt not in VALID_FORMATS:
-            messagebox.showwarning("ยังไม่ได้เลือกรูปแบบ", "กรุณาเลือก CSV หรือ XLSX ก่อน")
-            return
+        if not diag_mode:
+            if not out_dir or not os.path.isdir(out_dir):
+                messagebox.showwarning("ไม่พบโฟลเดอร์", f"ไม่พบโฟลเดอร์ปลายทาง:\n{out_dir or '(ว่าง)'}")
+                return
+            if fmt not in VALID_FORMATS:
+                messagebox.showwarning("ยังไม่ได้เลือกรูปแบบ", "กรุณาเลือก CSV หรือ XLSX ก่อน")
+                return
 
         self.busy = True
         self.go_btn.config(state=tk.DISABLED)
         self.progress.config(value=0, maximum=len(self.pdf_paths))
         self.log.delete("1.0", tk.END)
-        self.status.config(text="กำลังประมวลผล...")
+        self.status.config(text="กำลังวินิจฉัย..." if diag_mode else "กำลังประมวลผล...")
 
-        cfg = load_config()
-        cfg.update({"output_dir": out_dir, "format": fmt})
-        cfg.pop("long", None)
+        if not diag_mode:
+            cfg = load_config()
+            cfg.update({"output_dir": out_dir, "format": fmt})
+            cfg.pop("long", None)
 
-        def warn_config_save(detail):
-            warning = f"บันทึก config ไม่สำเร็จ (การตั้งค่าจะไม่ถูกจำ):\n{detail}"
-            self.log.insert(tk.END, f"  WARN บันทึก config ไม่สำเร็จ: {detail}\n")
-            messagebox.showwarning("บันทึก config ไม่สำเร็จ", warning)
+            def warn_config_save(detail):
+                warning = f"บันทึก config ไม่สำเร็จ (การตั้งค่าจะไม่ถูกจำ):\n{detail}"
+                self.log.insert(tk.END, f"  WARN บันทึก config ไม่สำเร็จ: {detail}\n")
+                messagebox.showwarning("บันทึก config ไม่สำเร็จ", warning)
 
-        save_config(cfg, on_error=warn_config_save)
+            save_config(cfg, on_error=warn_config_save)
 
         paths = list(self.pdf_paths)
         # Collect dead Tk wrapper cycles on the UI thread before starting the
         # worker: a GC pass inside the new thread can run tkinter __del__ and
         # deadlock against Thread.start() waiting on the main thread.
         gc.collect()
-        threading.Thread(target=self._run, args=(paths, out_dir, fmt), daemon=True).start()
+        if diag_mode:
+            threading.Thread(target=self._run_diagnostics, args=(paths,), daemon=True).start()
+        else:
+            threading.Thread(target=self._run, args=(paths, out_dir, fmt), daemon=True).start()
+
+    def _run_diagnostics(self, paths):
+        def progress(done, _total, failed=False):  # noqa: ARG001 - diagnose_many passes failed= by keyword
+            self.root.after(0, lambda: self.progress.config(value=done))
+
+        try:
+            report = diagnose_many(paths, progress=progress)
+        except Exception as exc:
+            self.root.after(0, self._done_with_error, str(exc))
+            return
+        lines = ["โหมดวินิจฉัย (dry-run) — ไม่เขียนไฟล์"]
+        lines.extend(f"  {line}" for line in format_diagnostic_report(report))
+        lines.extend(f"  WARN {warning}" for warning in report["warnings"])
+        lines.extend(f"  ERR {name}: {msg}" for name, msg in report["errors"])
+        self.root.after(0, lambda: self._done_diagnostic(lines))
 
     def _run(self, paths, out_dir, fmt):
         def progress(done, _total, failed=False):  # noqa: ARG001 - parse_many passes failed= by keyword
@@ -349,6 +376,13 @@ class App:
         self.progress.config(value=0)
         self.status.config(text="เกิดข้อผิดพลาด", fg="red")
         self.log.insert(tk.END, msg + "\n")
+
+    def _done_diagnostic(self, lines):
+        self.busy = False
+        self.go_btn.config(state=tk.NORMAL)
+        self.progress.config(value=0)
+        self.status.config(text="วินิจฉัยเสร็จสิ้น", fg="green")
+        self.log.insert(tk.END, "\n".join(lines) + "\n")
 
     def _done(self, _ok, out, lines):
         self.busy = False

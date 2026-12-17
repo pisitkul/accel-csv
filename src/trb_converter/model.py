@@ -6,7 +6,7 @@ import re
 from collections import OrderedDict
 from datetime import datetime
 
-from .parser import parse_pdf
+from .parser import diagnose_pdf, format_diagnostic, parse_pdf
 
 TRB_RE = re.compile(r"\bTRB\d{15}\b")
 REQUEST_TRB_RE = re.compile(r"Request_No\.\s*(TRB\d{15})\b")
@@ -168,6 +168,69 @@ def parse_many(paths, progress=None):
         if progress:
             progress(index + 1, total, failed=failed)
     return fileset, report
+
+
+def diagnose_many(paths, progress=None):
+    """Dry-run diagnostics for several PDFs without writing any files.
+
+    Mirrors parse_many's preflight/error isolation. Returns a report dict with
+    per-file diagnostics plus batch totals. Diagnostics are kept even when a
+    PDF parses to zero items so the user can see why.
+    """
+    diagnostics = []
+    report = {
+        "diagnostics": diagnostics,
+        "files_ok": 0,
+        "files_failed": 0,
+        "pages": 0,
+        "products": 0,
+        "serials": 0,
+        "warnings": [],
+        "errors": [],
+    }
+    total = len(paths)
+    for index, path in enumerate(paths):
+        failed = False
+        problem = preflight_pdf(path)
+        if problem is not None:
+            code, message = problem
+            _record_file_error(report, path, code, message)
+            failed = True
+        else:
+            try:
+                diagnostic = diagnose_pdf(path)
+            except Exception:
+                _record_file_error(report, path, "corrupt")
+                failed = True
+            else:
+                diagnostics.append(diagnostic)
+                report["pages"] += len(diagnostic["pages"])
+                report["products"] += diagnostic["products"]
+                report["serials"] += diagnostic["serials"]
+                report["warnings"].extend(diagnostic["warnings"])
+                if diagnostic["products"] == 0:
+                    code = "empty" if _looks_like_transfer_pdf(path) else "not_transfer"
+                    _record_file_error(report, path, code)
+                    failed = True
+                else:
+                    report["files_ok"] += 1
+        if progress:
+            progress(index + 1, total, failed=failed)
+    return report
+
+
+def format_diagnostic_report(report):
+    """Format a diagnose_many() report as Thai DIAG lines for display."""
+    total = report.get("files_ok", 0) + report.get("files_failed", 0)
+    lines = [
+        f"DIAG สรุป: ไฟล์ทั้งหมด {total} (สำเร็จ {report.get('files_ok', 0)}, "
+        f"ล้มเหลว {report.get('files_failed', 0)}), หน้า {report.get('pages', 0)}, "
+        f"products {report.get('products', 0)}, serials {report.get('serials', 0)}, "
+        f"warnings {len(report.get('warnings', []))}, errors {len(report.get('errors', []))}"
+    ]
+    for diagnostic in report.get("diagnostics", []):
+        lines.extend(format_diagnostic(diagnostic))
+    return lines
 
 
 def merge(fileset):

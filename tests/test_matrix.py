@@ -5,6 +5,8 @@ import trb_converter.model as model
 from trb_converter.model import (
     build_matrix,
     default_output_path,
+    diagnose_many,
+    format_diagnostic_report,
     format_file_error,
     merge,
     parse_many,
@@ -111,6 +113,91 @@ def test_parse_many_collects_parse_warnings(monkeypatch):
     fileset, report = model.parse_many(["a.pdf"])
     assert fileset == {"a.pdf": {"PROD": ["SN1"]}}
     assert report["warnings"] == ["a.pdf: SKU PROD: ไม่พบ serial"]
+
+
+def _fake_diagnostic(name, products=1, serials=1, warnings=None, scanned=False):
+    empty = {"count": 0, "in_range": 0, "x0_min": None, "x0_max": None, "samples": []}
+    page_products = 0 if scanned else products
+    page_serials = 0 if scanned else serials
+    return {
+        "file": name,
+        "pages": [
+            {
+                "page": 1,
+                "word_count": 0 if scanned else 10,
+                "scanned": scanned,
+                "categories": {
+                    "product_code": dict(empty),
+                    "serial_marker": dict(empty),
+                    "serial_token": dict(empty),
+                },
+                "products": page_products,
+                "serials": page_serials,
+                "warnings": [],
+            }
+        ],
+        "products": products,
+        "serials": serials,
+        "warnings": list(warnings or []),
+    }
+
+
+def test_diagnose_many_mixed_batch_and_progress(monkeypatch):
+    def fake_preflight(path):
+        if path == "bad.pdf":
+            return "corrupt", "bad.pdf: ไฟล์เสียหรืออ่านไม่ได้ (ไฟล์ว่าง)"
+        return None
+
+    def fake_diagnose(path):
+        if path == "good.pdf":
+            return _fake_diagnostic("good.pdf", serials=2, warnings=["good.pdf: W1"])
+        if path == "empty.pdf":
+            return _fake_diagnostic("empty.pdf", products=0, serials=0, warnings=["empty.pdf: W2"])
+        if path == "plain.pdf":
+            return _fake_diagnostic("plain.pdf", products=0, serials=0, scanned=True)
+        raise ValueError("broken pdf")
+
+    monkeypatch.setattr(model, "preflight_pdf", fake_preflight)
+    monkeypatch.setattr(model, "diagnose_pdf", fake_diagnose)
+    monkeypatch.setattr(model, "_looks_like_transfer_pdf", lambda path: path == "empty.pdf")
+
+    calls = []
+
+    def progress(done, total, failed=False):
+        calls.append((done, total, failed))
+
+    report = diagnose_many(
+        ["good.pdf", "empty.pdf", "plain.pdf", "bad.pdf", "boom.pdf"],
+        progress=progress,
+    )
+
+    assert report["files_ok"] == 1
+    assert report["files_failed"] == 4
+    assert report["pages"] == 3
+    assert report["products"] == 1
+    assert report["serials"] == 2
+    assert report["warnings"] == ["good.pdf: W1", "empty.pdf: W2"]
+    assert report["errors"] == [
+        ("empty.pdf", "อ่านได้ 0 รายการ (ไม่พบ Product Code / Serial)"),
+        ("plain.pdf", "ไม่ใช่ไฟล์ PDF ใบโอนสินค้า"),
+        ("bad.pdf", "ไฟล์เสียหรืออ่านไม่ได้ (ไฟล์ว่าง)"),
+        ("boom.pdf", "ไฟล์เสียหรืออ่านไม่ได้"),
+    ]
+    assert [diagnostic["file"] for diagnostic in report["diagnostics"]] == [
+        "good.pdf",
+        "empty.pdf",
+        "plain.pdf",
+    ]
+    assert calls == [(1, 5, False), (2, 5, True), (3, 5, True), (4, 5, True), (5, 5, True)]
+
+    lines = format_diagnostic_report(report)
+    assert lines[0] == ("DIAG สรุป: ไฟล์ทั้งหมด 5 (สำเร็จ 1, ล้มเหลว 4), หน้า 3, products 1, serials 2, warnings 2, errors 4")
+    assert "DIAG good.pdf: สรุปไฟล์: 1 หน้า, products 1, serials 2, warnings 1" in lines
+    assert "DIAG plain.pdf: หน้า 1: ไม่พบข้อความใน PDF (อาจเป็นไฟล์สแกน)" in lines
+
+    no_progress_report = diagnose_many(["good.pdf"])
+    assert no_progress_report["files_ok"] == 1
+    assert no_progress_report["products"] == 1
 
 
 def test_format_file_error_includes_filename_and_detail():
