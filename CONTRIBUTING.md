@@ -91,7 +91,9 @@ main                  ← release เท่านั้น (merge จาก deve
 
 ## Release
 
-1. อัปเดต version ใน `pyproject.toml` และเอกสารที่เกี่ยวข้อง
+1. อัปเดต `__version__` ใน `src/trb_converter/__init__.py` (pyproject.toml อ่าน version
+   แบบ dynamic จากตรงนั้น) และเพิ่มหมวดเวอร์ชันใหม่ใน `CHANGELOG.md`
+   (แก้ `unreleased` เป็นวันที่ tag จริง)
 2. เปิด PR `development` → `main` แล้ว squash merge
 3. `git tag vX.Y.Z` ที่ commit บน `main` แล้ว push tag
    — tag ต้องตรงกับ `__version__` ใน `src/trb_converter/__init__.py`; workflow
@@ -99,12 +101,15 @@ main                  ← release เท่านั้น (merge จาก deve
    และอัปโหลดขึ้น Cloudflare R2 (`TRBConverter-Setup-X.Y.Z.exe` + `TRBConverter-Setup-latest.exe`)
    — ต้องตั้งค่า Cloudflare ตาม README หัวข้อ Cloudflare R2 ก่อน; ถ้ายังไม่มี secrets
    workflow จะข้ามขั้น R2 พร้อม warning โดย release ยังทำงานปกติ
-4. รัน smoke test แบบ optional ก่อน/หลัง release (ไม่ใช่ PR gate) — อย่างน้อย
+4. workflow จะสร้าง GitHub Release ด้วย `--generate-notes` — ให้เจ้าของ repo แก้ release
+   description โดยคัดลอกข้อความหมวดของเวอร์ชันนั้นจาก `CHANGELOG.md` มาแทน
+   (ห้ามเขียนฟรีฟอร์ม): `CHANGELOG.md` เป็น source of truth ของ release notes
+5. รัน smoke test แบบ optional ก่อน/หลัง release (ไม่ใช่ PR gate) — อย่างน้อย
    `python scripts\smoke_test_gui.py --timeout 30 -- python -m trb_converter.gui`
    และถ้ามี payload: `python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.exe`
    หรือ trigger workflow `smoke` (`workflow_dispatch`) ซึ่ง build installer, ติดตั้ง silent,
    smoke test ทั้ง source GUI และ exe ที่ติดตั้ง แล้วถอนการติดตั้ง
-5. ตรวจว่า CI บน `main` เขียว, release workflow สำเร็จ, ดาวน์โหลด artifact/installer ได้
+6. ตรวจว่า CI บน `main` เขียว, release workflow สำเร็จ, ดาวน์โหลด artifact/installer ได้
    และดาวน์โหลด report ได้; ถ้าตั้งค่า Cloudflare แล้ว ให้ตรวจว่า URL ถาวร
    (`TRBConverter-Setup-latest.exe`) และ URL ตามเวอร์ชันดาวน์โหลดได้ทั้งคู่
 
