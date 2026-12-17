@@ -7,14 +7,14 @@ from conftest import word
 from trb_converter.parser import CODE_RE, MIN_SERIAL_LEN, TOK_RE, parse_page_words, parse_pdf
 
 
-def anchor_row(top, num, code):
+def anchor_row(top, num, code, ship=1):
     """A typical product row: No. / Product Code / name / counts / status."""
     return [
         word(36, str(num), top),
         word(54, code, top),
         word(225, "สินค้า-ทดสอบ", top),
         word(383, "1", top),
-        word(422, "1", top),
+        word(422, str(ship), top),
         word(461, "TRB01832600001", top),
         word(550, "Shipped", top),
     ]
@@ -155,6 +155,50 @@ def test_empty_page_returns_nothing():
     assert warnings == []
 
 
+def test_rejected_serial_tokens_reported():
+    words = anchor_row(100, 1, "CO6-010744", ship=1)
+    words += serial_line(112, [(86, ":GOOD0001,"), (160, "XYZ"), (200, "BAD@TOKEN")])
+    result, warnings = parse_page_words(words, page_no=2)
+    assert result == {"CO6-010744": ["GOOD0001"]}
+    assert warnings == [
+        "หน้า 2: SKU CO6-010744: token ในคอลัมน์ serial ถูกตัดออก 'XYZ'",
+        "หน้า 2: SKU CO6-010744: token ในคอลัมน์ serial ถูกตัดออก 'BAD@TOKEN'",
+    ]
+
+
+def test_rejected_tokens_outside_serial_collection_not_reported():
+    words = anchor_row(100, 1, "CO6-010744")
+    words += [word(160, "BAD@TOKEN", 105)]
+    result, warnings = parse_page_words(words)
+    assert result == {"CO6-010744": []}
+    assert warnings == []
+
+
+def test_rejected_token_only_wrapped_serial_line_reported():
+    words = anchor_row(100, 1, "CO6-010744", ship=1)
+    words += serial_line(112, [(86, ":GOOD0001")])
+    words += [word(160, "BAD@TOKEN", 122)]
+    result, warnings = parse_page_words(words, page_no=1)
+    assert result == {"CO6-010744": ["GOOD0001"]}
+    assert warnings == [
+        "หน้า 1: SKU CO6-010744: token ในคอลัมน์ serial ถูกตัดออก 'BAD@TOKEN'",
+    ]
+
+
+def test_signature_block_tokens_after_last_serial_not_reported():
+    words = anchor_row(100, 1, "CO6-012345", ship=1)
+    words += serial_line(112, [(86, ":5CG5522Y93")])
+    words += [
+        word(316.5, "ผู้อนุมัติ", 174.8),
+        word(343.4, "/", 174.8),
+        word(399.8, "_", 174.8),
+        word(406.6, "_", 174.8),
+    ]
+    result, warnings = parse_page_words(words, page_no=1)
+    assert result == {"CO6-012345": ["5CG5522Y93"]}
+    assert warnings == []
+
+
 def test_barcode_digits_on_anchor_row_not_collected():
     words = anchor_row(100, 1, "CO6-010744")
     words += [word(146, "4901789012345", 100)]
@@ -215,7 +259,7 @@ def fake_pdfplumber(monkeypatch, pages):
 
 
 def test_serials_continue_on_next_page_without_repeated_anchor(monkeypatch):
-    page1 = anchor_row(780, 1, "CO6-011514") + serial_line(792, [(86, ":SPF64Q8WL")])
+    page1 = anchor_row(780, 1, "CO6-011514", ship=3) + serial_line(792, [(86, ":SPF64Q8WL")])
     page2 = [*table_header(60), word(86, "SPF64Q8AU", 100), word(160, "SPF64Q8BV", 100)]
     fake_pdfplumber(monkeypatch, [page1, page2])
 
@@ -226,7 +270,7 @@ def test_serials_continue_on_next_page_without_repeated_anchor(monkeypatch):
 
 
 def test_serial_list_starts_on_next_page_after_anchor_only_page(monkeypatch):
-    page1 = anchor_row(780, 1, "CO6-010744")
+    page1 = anchor_row(780, 1, "CO6-010744", ship=2)
     page2 = table_header(60) + serial_line(100, [(86, ":SPF64Q8AU"), (160, "SPF64Q8BV")])
     fake_pdfplumber(monkeypatch, [page1, page2])
 
@@ -234,6 +278,70 @@ def test_serial_list_starts_on_next_page_after_anchor_only_page(monkeypatch):
 
     assert result == {"CO6-010744": ["SPF64Q8AU", "SPF64Q8BV"]}
     assert warnings == []
+
+
+def test_parse_pdf_reports_empty_serial_and_ship_mismatch(monkeypatch, tmp_path):
+    page = []
+    page += anchor_row(100, 1, "CO6-010744", ship=3)
+    page += serial_line(112, [(86, ":S0001,"), (160, "S0002")])
+    page += anchor_row(200, 2, "MNL-002265", ship=1)
+    page += anchor_row(300, 3, "CEI-010329", ship=2)
+    page += serial_line(312, [(86, ":T0001,"), (160, "T0002,"), (240, "T0003")])
+    fake_pdfplumber(monkeypatch, [page])
+
+    result, warnings = parse_pdf(str(tmp_path / "TRB-test.pdf"))
+
+    assert result == {
+        "CO6-010744": ["S0001", "S0002"],
+        "MNL-002265": [],
+        "CEI-010329": ["T0001", "T0002", "T0003"],
+    }
+    assert warnings == [
+        "TRB-test.pdf: SKU CO6-010744: จำนวน serial 2 ไม่ตรงกับ Ship 3 (ขาด 1)",
+        "TRB-test.pdf: SKU MNL-002265: ไม่พบ serial",
+        "TRB-test.pdf: SKU MNL-002265: จำนวน serial 0 ไม่ตรงกับ Ship 1 (ขาด 1)",
+        "TRB-test.pdf: SKU CEI-010329: จำนวน serial 3 ไม่ตรงกับ Ship 2 (เกิน 1)",
+    ]
+
+
+def test_parse_pdf_skips_ship_check_when_ship_missing(monkeypatch):
+    page = [w for w in anchor_row(100, 1, "CO6-010744") if w["x0"] != 422.0]
+    page += serial_line(112, [(86, ":S0001")])
+    fake_pdfplumber(monkeypatch, [page])
+
+    result, warnings = parse_pdf("unused.pdf")
+
+    assert result == {"CO6-010744": ["S0001"]}
+    assert warnings == []
+
+
+def test_parse_pdf_reads_ship_above_anchor_line(monkeypatch):
+    page = anchor_row(100, 1, "CO6-010744", ship=2)
+    for item in page:
+        if item["x0"] == 422.0:
+            item["top"] = 99.5
+    page += serial_line(112, [(86, ":S0001")])
+    fake_pdfplumber(monkeypatch, [page])
+
+    result, warnings = parse_pdf("unused.pdf")
+
+    assert result == {"CO6-010744": ["S0001"]}
+    assert warnings == [
+        "unused.pdf: SKU CO6-010744: จำนวน serial 1 ไม่ตรงกับ Ship 2 (ขาด 1)",
+    ]
+
+
+def test_parse_pdf_reports_rejected_tokens_with_filename(monkeypatch, tmp_path):
+    page = anchor_row(100, 1, "CO6-010744", ship=1)
+    page += serial_line(112, [(86, ":GOOD0001,"), (170, "BAD@TOKEN")])
+    fake_pdfplumber(monkeypatch, [page])
+
+    result, warnings = parse_pdf(str(tmp_path / "TRB-x.pdf"))
+
+    assert result == {"CO6-010744": ["GOOD0001"]}
+    assert warnings == [
+        "TRB-x.pdf: หน้า 1: SKU CO6-010744: token ในคอลัมน์ serial ถูกตัดออก 'BAD@TOKEN'",
+    ]
 
 
 def test_fuzz_random_layouts_keep_invariants():
