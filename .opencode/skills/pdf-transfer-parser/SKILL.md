@@ -57,7 +57,7 @@ fixture จริงในชุด core 31 ไฟล์มี layout นี้�
 
 - `_extract_ship_counts(lines)` อ่านจำนวน Ship (x 405–445, `SHIP_RE`) ที่แถวเดียวกับ Product
   (`SHIP_ROW_TOLERANCE`) แล้วสะสมลง `state["ship_counts"]` (OrderedDict product→Ship) ต่อเนื่องข้ามหน้า;
-  `model.py` เอาไปเทียบกับจำนวน serial หลัง dedup → warning `ขาด`/`เกิน` (ถ้าอ่าน Ship ไม่ได้ให้ข้ามการตรวจ)
+  `src/trb_converter/model.py` เอาไปเทียบกับจำนวน serial หลัง dedup → warning `ขาด`/`เกิน` (ถ้าอ่าน Ship ไม่ได้ให้ข้ามการตรวจ)
 - `diagnose_page_words(words, state=None)` — read-only: นับ layout candidates (code / marker / token)
   ต่อหน้า ไม่ parse เป็น product/serial; ใช้ `state` ร่วมเพื่อให้ serial ที่ต่อข้ามหน้ายังถูกรวม
 - `diagnose_pdf(path)` + `format_diagnostic(diagnostic)` — ใช้ใน dry-run ของ GUI (โหมดวินิจฉัย)
