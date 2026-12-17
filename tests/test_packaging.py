@@ -110,6 +110,22 @@ def test_release_workflow_builds_and_publishes_installer():
     assert "contents: write" in workflow
 
 
+def test_release_workflow_publishes_installer_to_cloudflare_r2():
+    workflow = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+    step = workflow.split("- name: Publish installer to Cloudflare R2", 1)[1]
+
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in step
+    assert "secrets.CLOUDFLARE_API_TOKEN" in step
+    assert "secrets.CLOUDFLARE_ACCOUNT_ID" in step
+    assert "vars.CLOUDFLARE_R2_BUCKET || 'accel-csv'" in step
+    assert "steps.version.outputs.version" in step
+    assert "r2 object put" in step
+    assert "--remote" in step
+    assert '"TRBConverter-Setup-$env:INSTALLER_VERSION.exe"' in step
+    assert '"TRBConverter-Setup-latest.exe"' in step
+    assert "skipping R2 upload" in step
+
+
 def test_build_script_read_version_matches_package():
     import re
 

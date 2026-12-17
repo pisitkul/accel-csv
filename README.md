@@ -13,8 +13,10 @@
 
 ## ติดตั้ง (Windows Installer)
 
-1. ดาวน์โหลด `TRBConverter-Setup-<version>.exe` จาก
-   [GitHub Releases](https://github.com/pisitkul/accel-csv/releases)
+1. ดาวน์โหลด `TRBConverter-Setup-latest.exe` จาก URL ถาวรของ Cloudflare R2:
+   `<public-base-url>/TRBConverter-Setup-latest.exe` (ดูวิธีตั้งค่า `<public-base-url>` ในหัวข้อ
+   [Cloudflare R2](#cloudflare-r2-url-ดาวน์โหลดถาวร)) — ถ้าต้องการเวอร์ชันเจาะจงหรือย้อนหลัง
+   ใช้ `TRBConverter-Setup-<version>.exe` จาก [GitHub Releases](https://github.com/pisitkul/accel-csv/releases)
 2. ดับเบิ้ลคลิกเพื่อติดตั้ง — เป็นแบบ **per-user** (ไม่ต้องสิทธิ์ admin) ลงที่
    `%LOCALAPPDATA%\Programs\TRB Converter\`
 3. เปิดโปรแกรมจาก Start Menu ชื่อ **TRB Converter** (มีตัวเลือก shortcut หน้า Desktop)
@@ -26,7 +28,7 @@
   (เลือก "More info" → "Run anyway")
 - config เดิมจาก `accel-csv` (`%APPDATA%\accel-csv\gui_config.json`) ยังถูกอ่านเป็น fallback
   และการบันทึกจะเขียนลงตำแหน่งใหม่
-- ยังไม่มี auto-update — ดาวน์โหลด installer รุ่นใหม่จาก Releases แล้วติดตั้งทับได้
+- ยังไม่มี auto-update — ดาวน์โหลด installer รุ่นใหม่จาก URL ถาวรด้านบนแล้วติดตั้งทับได้
 
 ## Build installer (สำหรับผู้พัฒนา)
 
@@ -50,6 +52,29 @@ Workflow `.github/workflows/release.yml` จะ build บน `windows-latest` �
 `workflow_dispatch` จะได้ artifact `windows-installer` โดยไม่สร้าง release
 
 GUI แสดง version จาก `__version__` ในชื่อหน้าต่าง: `PDF -> SKU x Serial CSV / XLSX v<version>`
+
+### Cloudflare R2 (URL ดาวน์โหลดถาวร)
+
+เมื่อ push tag `vX.Y.Z` (หลัง build + แนบ GitHub Release) workflow จะอัปโหลด installer ขึ้น
+Cloudflare R2 สอง key (ไม่ทำตอน `workflow_dispatch`):
+
+- `TRBConverter-Setup-latest.exe` — อัปเดตทับทุก release ทำให้ URL เดิมชี้เวอร์ชันล่าสุดเสมอ
+- `TRBConverter-Setup-<version>.exe` — เก็บแยกตามเวอร์ชันสำหรับ archive/rollback
+
+ตั้งค่าครั้งแรก (เจ้าของ repo ทำครั้งเดียว):
+
+1. สร้าง R2 bucket ชื่อ `accel-csv` (เปลี่ยนได้ผ่าน GitHub repository variable
+   `CLOUDFLARE_R2_BUCKET`)
+2. เปิด public access ของ bucket — แนะนำ custom domain หรือใช้ Public Development URL (`r2.dev`)
+   แล้วนำ base URL (ท้ายด้วย `/`) มาใช้เป็น `<public-base-url>`
+3. สร้าง Cloudflare API token ที่มีสิทธิ์ Account → Workers R2 Storage → Edit และดู Account ID
+4. เพิ่ม GitHub repository secrets `CLOUDFLARE_API_TOKEN` และ `CLOUDFLARE_ACCOUNT_ID`
+   (ห้าม commit credential ลง repo)
+5. URL ดาวน์โหลดถาวรคือ `<public-base-url>/TRBConverter-Setup-latest.exe`
+   (ควรเอา URL จริงมาแทน `<public-base-url>` ในเอกสารนี้หลังตั้งค่าเสร็จ)
+
+ถ้ายังไม่ได้ตั้ง secrets workflow จะข้ามขั้น upload นี้พร้อม warning
+(`Cloudflare secrets are not configured; skipping R2 upload`) โดย GitHub Release ยังทำงานตามปกติ
 
 ## Smoke test GUI / exe (optional)
 
@@ -176,7 +201,7 @@ print("\n".join(lines))
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~209 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~210 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -185,8 +210,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 209 passed / 37 skipped — มี core 31 ไฟล์: 245 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 246 passed
+- ไม่มี PDF: 210 passed / 37 skipped — มี core 31 ไฟล์: 246 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 247 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -226,7 +251,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 
 ### Coverage baseline (วัดเมื่อ 2026-12-17, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
-ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 209 passed / 37 skipped) —
+ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 210 passed / 37 skipped) —
 coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
@@ -235,8 +260,8 @@ coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.mod
 | `parser.py` | 257 | 0 | 130 | 0 | 100% |
 | **TOTAL** | **442** | **4** | **184** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (245 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 246 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (246 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 247 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
@@ -310,7 +335,8 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - `scripts/run_gui.bat` — เปิด GUI (ดับเบิ้ลคลิกได้)
 - `pyproject.toml` — แพ็กเกจ (src layout), dependencies, entry point, config ของ ruff/pytest
 - `.github/workflows/tests.yml` — CI: รัน test gate อัตโนมัติเมื่อ push/PR
-- `.github/workflows/release.yml` — CI: build Windows installer เมื่อ push tag `v*`/manual
+- `.github/workflows/release.yml` — CI: build Windows installer เมื่อ push tag `v*` (แนบ GitHub Release
+  + อัปโหลด Cloudflare R2 เป็น URL ถาวร) หรือ manual (`workflow_dispatch` ได้ artifact)
 - `.github/workflows/smoke.yml` — CI: manual smoke test source GUI + installed exe (ไม่ใช่ PR gate)
 
 ## License

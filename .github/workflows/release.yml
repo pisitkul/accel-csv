@@ -28,6 +28,7 @@ jobs:
         run: choco install innosetup -y --no-progress
 
       - name: Validate tag matches package version
+        id: version
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
@@ -36,6 +37,7 @@ jobs:
             Write-Error "Tag $env:GITHUB_REF_NAME does not match package version v$version"
             exit 1
           }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Build payload and installer
         run: python scripts\build_installer.py
@@ -59,3 +61,33 @@ jobs:
           }
           $installer = (Get-ChildItem dist/installer/TRBConverter-Setup-*.exe).FullName
           gh release upload $tag $installer --clobber
+
+      - name: Publish installer to Cloudflare R2
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET || 'accel-csv' }}
+          INSTALLER_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if (-not $env:CLOUDFLARE_API_TOKEN -or -not $env:CLOUDFLARE_ACCOUNT_ID) {
+            Write-Host "::warning::Cloudflare secrets are not configured; skipping R2 upload"
+            exit 0
+          }
+          $installer = "dist/installer/TRBConverter-Setup-$env:INSTALLER_VERSION.exe"
+          if (-not (Test-Path -LiteralPath $installer)) {
+            Write-Error "Installer not found: $installer"
+            exit 1
+          }
+          $names = @(
+            "TRBConverter-Setup-$env:INSTALLER_VERSION.exe",
+            "TRBConverter-Setup-latest.exe"
+          )
+          foreach ($name in $names) {
+            npx --yes wrangler@4 r2 object put "$env:R2_BUCKET/$name" --file $installer --remote
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Cloudflare R2 upload failed for $name"
+              exit $LASTEXITCODE
+            }
+          }
