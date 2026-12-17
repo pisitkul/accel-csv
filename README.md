@@ -107,6 +107,13 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 ปุ่ม "เปิดโฟลเดอร์ผลลัพธ์" จะเปิดโฟลเดอร์ของไฟล์ผลลัพธ์ล่าสุด ถ้ายังไม่มีจะเปิดโฟลเดอร์
 ที่เลือกไว้ (หรือ `Downloads`) ถ้าโฟลเดอร์หายหรือเปิดไม่ได้จะมีข้อความแจ้งแทนการเงียบ
 
+- **ตรวจไฟล์ก่อนประมวลผล (preflight)**: ก่อน parse แต่ละไฟล์จะตรวจว่าไฟล์มีอยู่/อ่านได้,
+  เป็น PDF จริง, ไม่เสีย, ไม่ถูกเข้ารหัส และมีข้อมูล Product Code / Serial
+  ถ้าไม่ผ่านจะข้ามไฟล์นั้นพร้อมข้อความไทยที่อ่านเข้าใจง่ายและมีชื่อไฟล์ (ไม่ใช่ exception ดิบ)
+  แยกเป็นไฟล์เสีย/อ่านไม่ได้, ต้องรหัสผ่าน, ไม่ใช่ไฟล์ PDF ใบโอนสินค้า,
+  และอ่านได้ 0 รายการ — ไฟล์ที่ดีในชุดเดียวกันยังประมวลผลต่อได้ปกติ;
+  ถ้าไม่มีไฟล์ใดอ่านสำเร็จเลย GUI จะแสดงสถานะข้อผิดพลาดพร้อมรายการ ERR และไม่เขียนไฟล์ผลลัพธ์ว่าง
+
 ## เทส
 ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
 (`tests/fixtures/*.pdf`, `tests/fixtures_extra/*.pdf`) โฟลเดอร์ `tests/fixtures/` และ
@@ -126,7 +133,7 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~171 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~184 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -135,8 +142,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 171 passed / 37 skipped — มี core 31 ไฟล์: 207 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 208 passed
+- ไม่มี PDF: 184 passed / 37 skipped — มี core 31 ไฟล์: 220 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 221 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -174,7 +181,7 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 ### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
 ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-171 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
+184 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -182,8 +189,8 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 | `parser.py` | 99 | 0 | 54 | 0 | 100% |
 | **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (207 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 208 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (220 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 221 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์

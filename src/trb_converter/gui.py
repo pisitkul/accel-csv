@@ -317,6 +317,9 @@ class App:
             main_path = resolve_output_paths(out_dir, base_name, fmt)
 
             fileset, report = parse_many(paths, progress=progress)
+            if report["files_ok"] == 0:
+                details = "\n".join(f"ERR {name}: {msg}" for name, msg in report["errors"])
+                raise RuntimeError(details or "ไม่มีไฟล์ที่อ่านได้")
             merged = merge(fileset)
             headers, rows = build_matrix(merged)
             n_serials = sum(len(v) for v in merged.values())

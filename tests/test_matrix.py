@@ -5,8 +5,10 @@ import trb_converter.model as model
 from trb_converter.model import (
     build_matrix,
     default_output_path,
+    format_file_error,
     merge,
     parse_many,
+    preflight_pdf,
 )
 
 
@@ -46,6 +48,8 @@ def test_parse_many_isolates_errors(tmp_path):
     assert report["files_ok"] == 0
     assert report["files_failed"] == 1
     assert len(report["errors"]) == 1
+    assert report["errors"][0][0] == "bad.pdf"
+    assert "ไม่ใช่ไฟล์ PDF" in report["errors"][0][1]
     assert fileset == {}
 
 
@@ -81,6 +85,7 @@ def test_parse_many_progress_callback(monkeypatch):
             raise ValueError("broken pdf")
         return {"PROD": ["SN1"]}, []
 
+    monkeypatch.setattr(model, "preflight_pdf", lambda _path: None)
     monkeypatch.setattr(model, "parse_pdf", fake_parse_pdf)
 
     def progress(done, total, failed=False):
@@ -91,4 +96,148 @@ def test_parse_many_progress_callback(monkeypatch):
     assert report["files_ok"] == 2
     assert report["files_failed"] == 1
     assert len(report["errors"]) == 1
+    assert report["errors"][0] == ("bad.pdf", "ไฟล์เสียหรืออ่านไม่ได้")
+    assert "broken pdf" not in report["errors"][0][1]
     assert calls == [(1, 3, False), (2, 3, True), (3, 3, False)]
+
+
+def test_format_file_error_includes_filename_and_detail():
+    message = format_file_error("bad.pdf", "corrupt", "ทดสอบ")
+    assert message == "bad.pdf: ไฟล์เสียหรืออ่านไม่ได้ (ทดสอบ)"
+    assert format_file_error("x.pdf", "unknown") == "x.pdf: อ่านไฟล์ไม่สำเร็จ"
+
+
+def test_preflight_pdf_missing_file(tmp_path):
+    code, message = preflight_pdf(str(tmp_path / "missing.pdf"))
+    assert code == "corrupt"
+    assert "missing.pdf" in message
+    assert "ไม่พบไฟล์" in message
+
+
+def test_preflight_pdf_empty_file(tmp_path):
+    empty = tmp_path / "empty.pdf"
+    empty.write_bytes(b"")
+    code, message = preflight_pdf(str(empty))
+    assert code == "corrupt"
+    assert "empty.pdf" in message
+    assert "ไฟล์ว่าง" in message
+
+
+def test_preflight_pdf_non_pdf_file(tmp_path):
+    bad = tmp_path / "note.pdf"
+    bad.write_bytes(b"hello world")
+    code, message = preflight_pdf(str(bad))
+    assert code == "not_transfer"
+    assert "note.pdf" in message
+    assert "ไม่ใช่ไฟล์ PDF" in message
+
+
+def test_preflight_pdf_corrupt_pdf(tmp_path):
+    bad = tmp_path / "broken.pdf"
+    bad.write_bytes(b"%PDF-1.4\nthis is not a valid pdf")
+    code, message = preflight_pdf(str(bad))
+    assert code == "corrupt"
+    assert "broken.pdf" in message
+    assert "ไฟล์เสีย" in message
+
+
+def test_preflight_pdf_password_protected(tmp_path, monkeypatch):
+    secret = tmp_path / "secret.pdf"
+    secret.write_bytes(b"%PDF-1.4\nencrypted")
+    from pdfminer.pdfdocument import PDFPasswordIncorrect
+
+    def raise_password(_path):
+        raise PDFPasswordIncorrect("secret")
+
+    monkeypatch.setattr("pdfplumber.open", raise_password)
+    code, message = preflight_pdf(str(secret))
+    assert code == "password"
+    assert "secret.pdf" in message
+    assert "รหัสผ่าน" in message
+
+
+def test_preflight_pdf_accepts_openable_pdf(tmp_path, monkeypatch):
+    good = tmp_path / "good.pdf"
+    good.write_bytes(b"%PDF-1.4\n")
+
+    class FakePdf:
+        def __init__(self):
+            self.pages = [object()]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf())
+    assert preflight_pdf(str(good)) is None
+
+
+def test_parse_many_empty_transfer_pdf_reports_zero_items(monkeypatch):
+    monkeypatch.setattr(model, "preflight_pdf", lambda _path: None)
+    monkeypatch.setattr(model, "parse_pdf", lambda _path: ({}, []))
+    monkeypatch.setattr(model, "_looks_like_transfer_pdf", lambda _path: True)
+    fileset, report = model.parse_many(["empty.pdf"])
+    assert fileset == {}
+    assert report["files_failed"] == 1
+    assert report["errors"] == [("empty.pdf", "อ่านได้ 0 รายการ (ไม่พบ Product Code / Serial)")]
+
+
+def test_parse_many_plain_pdf_reports_not_transfer(monkeypatch):
+    monkeypatch.setattr(model, "preflight_pdf", lambda _path: None)
+    monkeypatch.setattr(model, "parse_pdf", lambda _path: ({}, []))
+    monkeypatch.setattr(model, "_looks_like_transfer_pdf", lambda _path: False)
+    fileset, report = model.parse_many(["letter.pdf"])
+    assert fileset == {}
+    assert report["files_failed"] == 1
+    assert report["errors"] == [("letter.pdf", "ไม่ใช่ไฟล์ PDF ใบโอนสินค้า")]
+
+
+def test_parse_many_continues_after_preflight_error(monkeypatch):
+    def fake_preflight(path):
+        if path == "bad.pdf":
+            return "corrupt", "bad.pdf: ไฟล์เสียหรืออ่านไม่ได้ (ไฟล์ว่าง)"
+        return None
+
+    monkeypatch.setattr(model, "preflight_pdf", fake_preflight)
+    monkeypatch.setattr(model, "parse_pdf", lambda _path: ({"PROD": ["SN1"]}, []))
+    fileset, report = model.parse_many(["ok.pdf", "bad.pdf"])
+    assert list(fileset) == ["ok.pdf"]
+    assert report["files_ok"] == 1
+    assert report["files_failed"] == 1
+    assert report["errors"] == [("bad.pdf", "ไฟล์เสียหรืออ่านไม่ได้ (ไฟล์ว่าง)")]
+
+
+def test_looks_like_transfer_pdf_detects_markers(monkeypatch):
+    class FakePage:
+        def __init__(self, text):
+            self.text = text
+
+        def extract_text(self):
+            return self.text
+
+    class FakePdf:
+        def __init__(self, pages):
+            self.pages = [FakePage(text) for text in pages]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["hello"]))
+    assert model._looks_like_transfer_pdf("x.pdf") is False
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["TRB"]))
+    assert model._looks_like_transfer_pdf("x.pdf") is False
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["TRB018326070900302"]))
+    assert model._looks_like_transfer_pdf("x.pdf") is True
+    monkeypatch.setattr("pdfplumber.open", lambda _path: FakePdf(["Request_No. TRB018326070900302"]))
+    assert model._looks_like_transfer_pdf("x.pdf") is True
+
+    def broken(_path):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("pdfplumber.open", broken)
+    assert model._looks_like_transfer_pdf("x.pdf") is False
