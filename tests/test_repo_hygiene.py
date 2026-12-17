@@ -9,6 +9,20 @@ REQUIREMENTS_FILES = ["requirements.txt", "requirements-build.txt", "requirement
 CHANGELOG = ROOT / "CHANGELOG.md"
 PACKAGE_INIT = ROOT / "src" / "trb_converter" / "__init__.py"
 
+BACKTICK_RE = re.compile(r"`([^`\n]+)`")
+MARKDOWN_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+SKILL_MENTION_RE = re.compile(r"\bskills?\b", re.IGNORECASE)
+SKILL_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+JSONC_INSTRUCTIONS_RE = re.compile(r'"instructions"\s*:\s*\[(?P<body>.*?)\]', re.DOTALL)
+GLOBAL_SKILLS = {"skill-creator", "systematic-debugging"}
+NON_REPO_REFERENCES = {"gui_config.json", "path/to/file.py", "reports/", "tests/fixtures_extra/"}
+GENERATED_REFERENCES = {
+    "tests/fixtures/*.pdf",
+    "tests/fixtures/TRB*.pdf",
+    "tests/fixtures_extra/*.pdf",
+}
+PATH_SUFFIXES = {".md", ".py", ".toml", ".txt", ".bat", ".jsonc", ".iss", ".spec"}
+
 VERSION_HEADING_RE = re.compile(r"^## \[(?P<version>\d+\.\d+\.\d+)\] - (?P<date>\d{4}-\d{2}-\d{2}|unreleased)$")
 LEVEL_TWO_HEADING_RE = re.compile(r"^##(?!#)")
 FULL_CHANGELOG_HEADING_RE = re.compile(r"^## Full Changelog\s*$", re.IGNORECASE | re.MULTILINE)
@@ -52,6 +66,74 @@ def changelog_problems(text):
     if FULL_CHANGELOG_MENTION_RE.search(text) and not FULL_CHANGELOG_HEADING_RE.search(text):
         problems.append("references 'Full Changelog' but has no '## Full Changelog' heading")
 
+    return problems
+
+
+def opencode_documents(root=ROOT):
+    base = root / ".opencode"
+    if not base.is_dir():
+        return []
+    return sorted(path for path in base.rglob("*") if path.is_file() and path.suffix in {".md", ".jsonc"})
+
+
+def looks_like_repo_path(token):
+    if "/" in token:
+        return True
+    return pathlib.PurePosixPath(token).suffix in PATH_SUFFIXES
+
+
+def opencode_reference_problems(root=ROOT):
+    problems = []
+    base = root / ".opencode"
+    for doc in opencode_documents(root):
+        relative_doc = doc.relative_to(root)
+        text = doc.read_text(encoding="utf-8")
+        if doc.suffix == ".jsonc":
+            for match in JSONC_INSTRUCTIONS_RE.finditer(text):
+                instructions = re.findall(r'"([^"]+)"', match.group("body"))
+                problems.extend(
+                    f"{relative_doc}: missing instructions path {instruction!r}"
+                    for instruction in instructions
+                    if not (root / instruction).exists()
+                )
+
+        for number, line in enumerate(text.splitlines(), 1):
+            for raw_token in BACKTICK_RE.findall(line):
+                token = raw_token.strip()
+                if not token or token.startswith("--") or any(ch in token for ch in "<>={} \"'$"):
+                    continue
+                normalized = raw_token.replace("\\", "/").strip()
+                normalized = re.sub(r":\d+$", "", normalized)
+                if normalized in NON_REPO_REFERENCES or normalized in GENERATED_REFERENCES:
+                    continue
+                if not looks_like_repo_path(normalized):
+                    continue
+                target = root / normalized
+                if any(ch in normalized for ch in "*?["):
+                    exists = any(root.glob(normalized))
+                elif normalized.endswith("/"):
+                    exists = target.is_dir()
+                else:
+                    exists = target.exists()
+                if not exists:
+                    problems.append(f"{relative_doc}:{number}: missing path {token!r}")
+
+            for raw_target in MARKDOWN_LINK_RE.findall(line):
+                if raw_target.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                link = raw_target.split("#", 1)[0]
+                if link and not (doc.parent / link).resolve().exists():
+                    problems.append(f"{relative_doc}:{number}: broken markdown link {raw_target!r}")
+
+            if SKILL_MENTION_RE.search(line):
+                missing_skills = [
+                    token
+                    for token in BACKTICK_RE.findall(line)
+                    if SKILL_NAME_RE.fullmatch(token)
+                    and token not in GLOBAL_SKILLS
+                    and not (base / "skills" / token / "SKILL.md").is_file()
+                ]
+                problems.extend(f"{relative_doc}:{number}: missing local skill {token!r}" for token in missing_skills)
     return problems
 
 
@@ -122,3 +204,52 @@ def test_changelog_validator_accepts_full_changelog_heading_when_referenced():
 def test_changelog_validator_accepts_unreleased_for_newest_version():
     text = "# Changelog\n\n## [0.2.0] - unreleased\n"
     assert not changelog_problems(text)
+
+
+def test_opencode_references_resolve():
+    problems = opencode_reference_problems()
+    assert not problems, ".opencode references missing files or skills:\n" + "\n".join(problems)
+
+
+def test_opencode_reference_validator_rejects_missing_path(tmp_path):
+    doc = tmp_path / ".opencode" / "commands" / "demo.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text("see `docs/missing.md`\n", encoding="utf-8")
+    assert any("missing.md" in problem for problem in opencode_reference_problems(tmp_path))
+
+
+def test_opencode_reference_validator_rejects_missing_skill(tmp_path):
+    doc = tmp_path / ".opencode" / "commands" / "demo.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text("load skill `missing-skill`\n", encoding="utf-8")
+    assert any("missing-skill" in problem for problem in opencode_reference_problems(tmp_path))
+
+
+def test_opencode_reference_validator_rejects_missing_single_word_skill(tmp_path):
+    doc = tmp_path / ".opencode" / "commands" / "demo.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text("load skill `missing`\n", encoding="utf-8")
+    assert any("missing" in problem for problem in opencode_reference_problems(tmp_path))
+
+
+def test_opencode_reference_validator_rejects_missing_markdown_link(tmp_path):
+    doc = tmp_path / ".opencode" / "skills" / "demo" / "SKILL.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text("[guide](../../../docs/missing.md)\n", encoding="utf-8")
+    assert any("missing.md" in problem for problem in opencode_reference_problems(tmp_path))
+
+
+def test_opencode_reference_validator_accepts_global_skill_and_instructions(tmp_path):
+    doc = tmp_path / ".opencode" / "commands" / "demo.md"
+    doc.parent.mkdir(parents=True)
+    doc.write_text("load global skill `skill-creator`\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("ok\n", encoding="utf-8")
+    (tmp_path / ".opencode" / "opencode.jsonc").write_text('{"instructions": ["README.md"]}\n', encoding="utf-8")
+    assert not opencode_reference_problems(tmp_path)
+
+
+def test_opencode_reference_validator_rejects_missing_instruction_path(tmp_path):
+    doc = tmp_path / ".opencode" / "opencode.jsonc"
+    doc.parent.mkdir(parents=True)
+    doc.write_text('{"instructions": ["MISSING.md"]}\n', encoding="utf-8")
+    assert any("MISSING.md" in problem for problem in opencode_reference_problems(tmp_path))
