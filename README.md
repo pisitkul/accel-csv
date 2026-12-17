@@ -113,6 +113,13 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
   แยกเป็นไฟล์เสีย/อ่านไม่ได้, ต้องรหัสผ่าน, ไม่ใช่ไฟล์ PDF ใบโอนสินค้า,
   และอ่านได้ 0 รายการ — ไฟล์ที่ดีในชุดเดียวกันยังประมวลผลต่อได้ปกติ;
   ถ้าไม่มีไฟล์ใดอ่านสำเร็จเลย GUI จะแสดงสถานะข้อผิดพลาดพร้อมรายการ ERR และไม่เขียนไฟล์ผลลัพธ์ว่าง
+- **ตรวจสอบข้อมูลหลัง parse (warnings)**: ระบบเก็บคำเตือนต่อไฟล์ไว้ในรายงานและแสดงเป็น
+  บรรทัด `WARN <ชื่อไฟล์>: ...` โดยไม่หยุดการสร้าง CSV/XLSX:
+  - SKU ที่มี Product Code แต่ไม่พบ serial เลย (`ไม่พบ serial`)
+  - จำนวน serial (หลัง dedup ภายในไฟล์) ไม่ตรงกับคอลัมน์ Ship ใน PDF (`ขาด N` / `เกิน N`)
+    — ถ้าอ่านค่า Ship ไม่ได้หรือไม่มีค่าจะข้ามการตรวจข้อนี้
+  - token ในคอลัมน์ serial ที่ถูกตัดเพราะสั้นกว่า 4 ตัวหรือมีอักขระที่ไม่ใช่ `A-Z a-z 0-9 -`
+    (ระบุหน้า, SKU และ token ดิบ)
 
 ## เทส
 ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
@@ -133,7 +140,7 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~184 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~192 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -142,8 +149,8 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 184 passed / 37 skipped — มี core 31 ไฟล์: 220 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 221 passed
+- ไม่มี PDF: 192 passed / 37 skipped — มี core 31 ไฟล์: 228 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 229 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
@@ -178,19 +185,19 @@ python -m compileall -q src tests
 python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=trb_converter.model --cov-branch --cov-report=term-missing --cov-report=html:reports\coverage_html --html=reports\test_report.html
 ```
 
-### Coverage baseline (วัดเมื่อ 2026-12-16, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
+### Coverage baseline (วัดเมื่อ 2026-12-17, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
-ค่าที่วัดด้วย `scripts\run_tests.bat` บนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI:
-184 passed / 37 skipped) — coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
+ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 192 passed / 37 skipped) —
+coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `model.py` | 90 | 0 | 26 | 1 | 99% |
-| `parser.py` | 99 | 0 | 54 | 0 | 100% |
-| **TOTAL** | **189** | **0** | **80** | **1** | **99%** |
+| `model.py` | 150 | 4 | 44 | 1 | 97% |
+| `parser.py` | 152 | 0 | 86 | 0 | 100% |
+| **TOTAL** | **302** | **4** | **130** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (220 passed / 1 skipped): `model.py` 100%, `parser.py` 100%, TOTAL 100%
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 221 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (228 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 229 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
@@ -240,8 +247,10 @@ dev dependencies ถูก **pin version แน่นอน** เพื่อใ
 - ไฟล์หลายไฟล์ที่มี Request_No. เดียวกัน (เช่น -Tranfer, (1), (2)) จะ dedup กัน
   ให้ key = (SKU, serial) — serial เดียวกันไม่เข้ารวม 2 ครั้ง
 - CSV เขียนด้วย UTF-8 with BOM เพื่อเปิดใน Excel เป็นภาษาไทยได้ปกติ
-- serial ที่สั้นเกินไป/ผิดรูปแบบ จะถูกตัดออกเงียบ; ถ้าสินค้าตัวไหนไม่มี serial
-  จะเหลือคอลัมน์ว่าง
+- serial ที่สั้นเกินไป/ผิดรูปแบบจะถูกตัดออกพร้อม warning บอกหน้า/SKU/token ดิบ (ไม่ตัดเงียบ);
+  ถ้าสินค้าตัวไหนไม่มี serial จะเหลือคอลัมน์ว่างพร้อม warning
+- จำนวน serial ต่อ SKU ถูกเทียบกับคอลัมน์ Ship ใน PDF (หลัง dedup ภายในไฟล์) —
+  ถ้าไม่ตรงจะมี warning `ขาด`/`เกิน`; ถ้าอ่าน Ship ไม่ได้จะข้ามการตรวจ
 - product/serial ที่ค้างอยู่ท้ายหน้าจะต่อเนื่องข้ามหน้าได้ และแถว table header
   ที่ซ้ำทุกหน้าจะถูกข้ามไม่ให้ปนเป็น serial
 

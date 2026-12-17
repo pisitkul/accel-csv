@@ -101,6 +101,18 @@ def test_parse_many_progress_callback(monkeypatch):
     assert calls == [(1, 3, False), (2, 3, True), (3, 3, False)]
 
 
+def test_parse_many_collects_parse_warnings(monkeypatch):
+    monkeypatch.setattr(model, "preflight_pdf", lambda _path: None)
+    monkeypatch.setattr(
+        model,
+        "parse_pdf",
+        lambda _path: ({"PROD": ["SN1"]}, ["a.pdf: SKU PROD: ไม่พบ serial"]),
+    )
+    fileset, report = model.parse_many(["a.pdf"])
+    assert fileset == {"a.pdf": {"PROD": ["SN1"]}}
+    assert report["warnings"] == ["a.pdf: SKU PROD: ไม่พบ serial"]
+
+
 def test_format_file_error_includes_filename_and_detail():
     message = format_file_error("bad.pdf", "corrupt", "ทดสอบ")
     assert message == "bad.pdf: ไฟล์เสียหรืออ่านไม่ได้ (ทดสอบ)"

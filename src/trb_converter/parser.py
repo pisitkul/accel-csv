@@ -7,16 +7,21 @@ unusable. We parse words by their x coordinates:
     x0 >= 85 and may wrap onto the following lines.
 """
 
+import os
 import re
 from collections import OrderedDict
 
 CODE_RE = re.compile(r"^[A-Z]{2,4}\d?-\d{3,7}$")
 TOK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*$")
+SHIP_RE = re.compile(r"^\d+$")
 MIN_SERIAL_LEN = 4
 
 CODE_X0_MIN, CODE_X0_MAX = 40.0, 68.0
 SERIAL_X0_MIN = 85.0
 SERIAL_MARKER_X0_MIN, SERIAL_MARKER_X0_MAX = 55.0, 75.0
+SHIP_X0_MIN, SHIP_X0_MAX = 405.0, 445.0
+SHIP_ROW_TOLERANCE = 6.0
+SERIAL_LINE_TOLERANCE = 20.0
 HEADER_PRODUCT_X0_MIN, HEADER_PRODUCT_X0_MAX = 50.0, 70.0
 HEADER_CODE_X0_MIN, HEADER_CODE_X0_MAX = 85.0, 115.0
 HEADER_LINE_TOLERANCE = 3.0
@@ -48,13 +53,41 @@ def _clean_token(text):
     return text.rstrip(",").lstrip(":").strip()
 
 
-def parse_page_words(words, state=None):
+def _extract_ship_counts(lines):
+    """Return OrderedDict product_code -> Ship quantity for the page."""
+    counts = OrderedDict()
+    tops = sorted(lines)
+    for top in tops:
+        anchor = None
+        for x0, text in lines[top]:
+            if CODE_X0_MIN <= x0 <= CODE_X0_MAX and CODE_RE.match(text):
+                anchor = text
+                break
+        if anchor is None:
+            continue
+        ship = None
+        for candidate_top in tops:
+            if not (top <= candidate_top <= top + SHIP_ROW_TOLERANCE):
+                continue
+            for x0, text in lines[candidate_top]:
+                if SHIP_X0_MIN <= x0 <= SHIP_X0_MAX and SHIP_RE.match(text):
+                    ship = int(text)
+                    break
+            if ship is not None:
+                break
+        if ship is not None:
+            counts[anchor] = counts.get(anchor, 0) + ship
+    return counts
+
+
+def parse_page_words(words, state=None, page_no=None):
     """Parse the words of one PDF page.
 
     words: a list of dicts with the keys ``x0``, ``top`` and ``text`` (as
     returned by pdfplumber ``page.extract_words()``).
     state: optional dict carried across pages so an open product/serial
     collection continues onto the next page.
+    page_no: optional page number used in warning messages.
 
     Returns (OrderedDict product_code -> [serial, ...], warnings).
     """
@@ -68,9 +101,14 @@ def parse_page_words(words, state=None):
 
     if state is None:
         state = {}
+    ship_counts = state.setdefault("ship_counts", OrderedDict())
+    for product, count in _extract_ship_counts(lines).items():
+        ship_counts[product] = ship_counts.get(product, 0) + count
+
     current_product = state.get("current_product")
     collecting = state.get("collecting", False)
     header_top = None
+    last_serial_top = None
 
     for top, items in sorted(lines.items()):
         items.sort(key=lambda it: it[0])
@@ -99,12 +137,15 @@ def parse_page_words(words, state=None):
                 break
 
         tokens = []
+        rejected = []
         for x0, text in items:
             if x0 < SERIAL_X0_MIN:
                 continue
             clean = _clean_token(text)
             if TOK_RE.match(clean) and len(clean) >= MIN_SERIAL_LEN:
                 tokens.append(clean)
+            elif clean:
+                rejected.append(text)
 
         if current_product is None:
             continue
@@ -114,6 +155,14 @@ def parse_page_words(words, state=None):
 
         if not collecting:
             continue
+
+        near_last_serial = last_serial_top is not None and top - last_serial_top <= SERIAL_LINE_TOLERANCE
+        if marker or tokens or (rejected and near_last_serial):
+            last_serial_top = top
+            page_prefix = f"หน้า {page_no}: " if page_no is not None else ""
+            warnings.extend(
+                f"{page_prefix}SKU {current_product}: token ในคอลัมน์ serial ถูกตัดออก '{raw}'" for raw in rejected
+            )
 
         if tokens:
             result.setdefault(current_product, []).extend(tokens)
@@ -139,14 +188,28 @@ def parse_pdf(path):
     import pdfplumber
 
     result = OrderedDict()
+    warnings = []
     state = {}
     with pdfplumber.open(path) as pdf:
-        for page in pdf.pages:
+        for page_no, page in enumerate(pdf.pages, 1):
             words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
-            page_result, _ = parse_page_words(words, state)
+            page_result, page_warnings = parse_page_words(words, state, page_no=page_no)
+            warnings.extend(page_warnings)
             for product, serials in page_result.items():
                 result.setdefault(product, []).extend(serials)
 
     for product in result:
         result[product] = _dedup_keep_order(result[product])
-    return result, []
+
+    ship_counts = state.get("ship_counts", {})
+    for product, serials in result.items():
+        ship = ship_counts.get(product)
+        if not serials:
+            warnings.append(f"SKU {product}: ไม่พบ serial")
+        if ship is not None and len(serials) != ship:
+            diff = ship - len(serials)
+            direction = f"ขาด {diff}" if diff > 0 else f"เกิน {-diff}"
+            warnings.append(f"SKU {product}: จำนวน serial {len(serials)} ไม่ตรงกับ Ship {ship} ({direction})")
+
+    name = os.path.basename(path)
+    return result, [f"{name}: {warning}" for warning in warnings]
