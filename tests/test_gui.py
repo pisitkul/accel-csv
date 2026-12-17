@@ -190,30 +190,43 @@ def test_construction_ignores_saved_last_files(tmp_path, monkeypatch, tk_root):
     assert instance.listbox.size() == 0
 
 
-def test_default_output_dir_uses_saved_config_path(tmp_path, monkeypatch, tk_root):
+def test_fresh_config_starts_empty_and_both_radios_unselected(app):
+    root, instance = app
+    root.update()
+    assert instance.out_dir_var.get() == ""
+    assert instance.format_var.get() == ""
+    assert instance.csv_radio.instate(["selected"]) is False
+    assert instance.xlsx_radio.instate(["selected"]) is False
+
+
+def test_output_dir_starts_empty_even_with_saved_config_path(tmp_path, monkeypatch, tk_root):
     saved = tmp_path / "saved"
     saved.mkdir()
     monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {"output_dir": str(saved)}))
     _fresh_children(tk_root)
     instance = gui.App(tk_root)
-    assert instance.out_dir_var.get() == str(saved)
+    assert instance.out_dir_var.get() == ""
 
 
-def test_default_output_dir_falls_back_to_downloads(tmp_path, monkeypatch, tk_root):
+def test_output_dir_starts_empty_even_when_downloads_exists(tmp_path, monkeypatch, tk_root):
+    (tmp_path / "dl").mkdir()
     monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {}))
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(tmp_path / "dl"))
     _fresh_children(tk_root)
     instance = gui.App(tk_root)
-    assert instance.out_dir_var.get() == str(tmp_path / "dl")
+    assert instance.out_dir_var.get() == ""
 
 
-def test_old_config_keys_do_not_crash_and_fall_back(tmp_path, monkeypatch, tk_root):
+def test_old_config_keys_do_not_crash_and_start_empty(tmp_path, monkeypatch, tk_root):
     monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {"output": r"C:\old\out.csv", "xlsx": 1}))
     monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(tmp_path / "dl"))
     _fresh_children(tk_root)
     instance = gui.App(tk_root)
-    assert instance.out_dir_var.get() == str(tmp_path / "dl")
+    tk_root.update()
+    assert instance.out_dir_var.get() == ""
     assert instance.format_var.get() == ""
+    assert instance.csv_radio.instate(["selected"]) is False
+    assert instance.xlsx_radio.instate(["selected"]) is False
     assert not hasattr(instance, "long_var")
 
 
@@ -224,9 +237,23 @@ def test_saved_format_is_restored_and_stale_long_key_is_ignored(tmp_path, monkey
     monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, cfg))
     _fresh_children(tk_root)
     instance = gui.App(tk_root)
-    assert instance.out_dir_var.get() == str(folder)
+    tk_root.update()
+    assert instance.out_dir_var.get() == ""
     assert instance.format_var.get() == "xlsx"
+    assert instance.xlsx_radio.instate(["selected"]) is True
+    assert instance.csv_radio.instate(["selected"]) is False
     assert not hasattr(instance, "long_var")
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx"])
+def test_saved_format_selects_only_matching_radio(tmp_path, monkeypatch, tk_root, fmt):
+    monkeypatch.setattr(gui, "CONFIG_PATH", _write_cfg(tmp_path, {"format": fmt}))
+    _fresh_children(tk_root)
+    instance = gui.App(tk_root)
+    tk_root.update()
+    assert instance.format_var.get() == fmt
+    assert instance.csv_radio.instate(["selected"]) is (fmt == "csv")
+    assert instance.xlsx_radio.instate(["selected"]) is (fmt == "xlsx")
 
 
 def test_output_dir_entry_is_readonly_and_changes_only_via_dialog(tmp_path, app, monkeypatch):
@@ -245,17 +272,77 @@ def test_output_dir_entry_is_readonly_and_changes_only_via_dialog(tmp_path, app,
     assert instance.out_dir_entry.get() == str(chosen)
 
 
-@pytest.mark.parametrize("current_kind", ["empty", "missing"])
-def test_pick_output_dir_omits_initialdir_when_current_unusable(tmp_path, app, monkeypatch, current_kind):
+def test_pick_output_dir_entry_dir_takes_priority_over_saved_config(tmp_path, app, monkeypatch):
     _root, instance = app
-    instance.out_dir_var.set("" if current_kind == "empty" else str(tmp_path / "missing"))
+    saved = tmp_path / "saved"
+    saved.mkdir()
+    Path(gui.CONFIG_PATH).write_text(json.dumps({"output_dir": str(saved)}), encoding="utf-8")
+    current = tmp_path / "current"
+    current.mkdir()
+    instance.out_dir_var.set(str(current))
     seen = []
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **kwargs: seen.append(kwargs) or "")
 
-    def fake_dialog(**kwargs):
-        seen.append(kwargs)
-        return str(tmp_path)
+    instance.pick_output_dir()
 
-    monkeypatch.setattr(gui.filedialog, "askdirectory", fake_dialog)
+    assert seen[0]["initialdir"] == str(current)
+
+
+def test_pick_output_dir_uses_saved_config_dir_when_entry_empty(tmp_path, app, monkeypatch):
+    _root, instance = app
+    saved = tmp_path / "saved"
+    saved.mkdir()
+    downloads = tmp_path / "dl"
+    downloads.mkdir()
+    Path(gui.CONFIG_PATH).write_text(json.dumps({"output_dir": str(saved)}), encoding="utf-8")
+    monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(downloads))
+    seen = []
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **kwargs: seen.append(kwargs) or str(tmp_path))
+
+    instance.pick_output_dir()
+
+    assert instance.out_dir_var.get() == str(tmp_path)
+    assert seen[0]["initialdir"] == str(saved)
+
+
+def test_pick_output_dir_uses_saved_config_dir_when_entry_missing(tmp_path, app, monkeypatch):
+    _root, instance = app
+    saved = tmp_path / "saved"
+    saved.mkdir()
+    Path(gui.CONFIG_PATH).write_text(json.dumps({"output_dir": str(saved)}), encoding="utf-8")
+    instance.out_dir_var.set(str(tmp_path / "gone"))
+    seen = []
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **kwargs: seen.append(kwargs) or str(tmp_path))
+
+    instance.pick_output_dir()
+
+    assert seen[0]["initialdir"] == str(saved)
+
+
+@pytest.mark.parametrize("entry_kind", ["empty", "missing"])
+def test_pick_output_dir_falls_back_to_downloads_when_saved_config_unusable(tmp_path, app, monkeypatch, entry_kind):
+    _root, instance = app
+    downloads = tmp_path / "dl"
+    downloads.mkdir()
+    Path(gui.CONFIG_PATH).write_text(json.dumps({"output_dir": str(tmp_path / "gone")}), encoding="utf-8")
+    if entry_kind == "missing":
+        instance.out_dir_var.set(str(tmp_path / "gone-entry"))
+    monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(downloads))
+    seen = []
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **kwargs: seen.append(kwargs) or str(tmp_path))
+
+    instance.pick_output_dir()
+
+    assert seen[0]["initialdir"] == str(downloads)
+
+
+def test_pick_output_dir_omits_initialdir_when_nothing_usable(tmp_path, app, monkeypatch):
+    _root, instance = app
+    Path(gui.CONFIG_PATH).write_text(json.dumps({"output_dir": str(tmp_path / "gone")}), encoding="utf-8")
+    monkeypatch.setattr(gui, "get_downloads_dir", lambda: str(tmp_path / "missing-dl"))
+    seen = []
+    monkeypatch.setattr(gui.filedialog, "askdirectory", lambda **kwargs: seen.append(kwargs) or str(tmp_path))
+
     instance.pick_output_dir()
 
     assert seen
@@ -450,21 +537,40 @@ def test_generate_without_format_warns_and_does_not_parse(tmp_path, app, monkeyp
     instance.format_var.set("")
     instance.generate()
     assert warnings
+    assert warnings[0][0] == "ยังไม่ได้เลือกรูปแบบ"
     assert parse_calls == []
     assert instance.busy is False
 
 
-@pytest.mark.parametrize("folder_kind", ["empty", "missing"])
-def test_generate_bad_output_dir_warns_and_does_not_parse(tmp_path, app, monkeypatch, folder_kind):
+def test_generate_without_output_dir_warns_and_does_not_parse_or_start_thread(app, monkeypatch):
+    _root, instance = app
+    warnings = []
+    parse_calls = _install_fake_parse(monkeypatch)
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    monkeypatch.setattr(gui, "save_config", lambda *_a, **_k: pytest.fail("must not save config"))
+    monkeypatch.setattr(gui.threading, "Thread", lambda *_a, **_k: pytest.fail("must not start a thread"))
+    instance.set_files(["fake.pdf"])
+    instance.format_var.set("csv")
+    assert instance.out_dir_var.get() == ""
+    instance.generate()
+    assert warnings
+    assert warnings[0][0] == "ยังไม่ได้เลือกโฟลเดอร์ปลายทาง"
+    assert "กรุณากดปุ่ม ... เพื่อเลือกโฟลเดอร์ปลายทางก่อน" in warnings[0][1]
+    assert parse_calls == []
+    assert instance.busy is False
+
+
+def test_generate_missing_output_dir_warns_and_does_not_parse(tmp_path, app, monkeypatch):
     _root, instance = app
     warnings = []
     parse_calls = _install_fake_parse(monkeypatch)
     monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
     instance.set_files(["fake.pdf"])
     instance.format_var.set("csv")
-    instance.out_dir_var.set("" if folder_kind == "empty" else str(tmp_path / "nope"))
+    instance.out_dir_var.set(str(tmp_path / "nope"))
     instance.generate()
     assert warnings
+    assert warnings[0][0] == "ไม่พบโฟลเดอร์"
     assert parse_calls == []
     assert instance.busy is False
 

@@ -100,14 +100,6 @@ def scan_pdf_files(path):
     ]
 
 
-def config_output_dir(cfg):
-    """Return saved output folder, falling back to Downloads."""
-    value = cfg.get("output_dir")
-    if isinstance(value, str) and value.strip():
-        return value.strip()
-    return get_downloads_dir()
-
-
 def config_format(cfg):
     """Return saved output format, or '' when unset/invalid (old keys ignored)."""
     value = cfg.get("format")
@@ -195,7 +187,8 @@ class App:
         tk.Label(mid, text="2) โฟลเดอร์ปลายทาง:").pack(anchor="w")
         outrow = tk.Frame(mid)
         outrow.pack(fill=tk.X, pady=(4, 0))
-        self.out_dir_var = tk.StringVar(value=config_output_dir(cfg))
+        # The destination folder always starts empty: the user must pick it via "..." before generating.
+        self.out_dir_var = tk.StringVar(value="")
         self.out_dir_entry = tk.Entry(outrow, textvariable=self.out_dir_var, state="readonly")
         self.out_dir_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
         tk.Button(outrow, text="...", command=self.pick_output_dir, width=3).pack(side=tk.LEFT, padx=4)
@@ -204,10 +197,12 @@ class App:
         fmtrow.pack(anchor="w", pady=(6, 0))
         tk.Label(fmtrow, text="รูปแบบผลลัพธ์:").pack(side=tk.LEFT)
         self.format_var = tk.StringVar(value=config_format(cfg))
-        tk.Radiobutton(fmtrow, text="CSV (.csv)", variable=self.format_var, value="csv").pack(side=tk.LEFT, padx=(6, 0))
-        tk.Radiobutton(fmtrow, text="Excel (.xlsx)", variable=self.format_var, value="xlsx").pack(
-            side=tk.LEFT, padx=(6, 0)
-        )
+        # ttk radiobuttons render clearly unselected when the variable is "" (classic tk shows
+        # a filled dot on both on Windows for an empty variable).
+        self.csv_radio = ttk.Radiobutton(fmtrow, text="CSV (.csv)", variable=self.format_var, value="csv")
+        self.csv_radio.pack(side=tk.LEFT, padx=(6, 0))
+        self.xlsx_radio = ttk.Radiobutton(fmtrow, text="Excel (.xlsx)", variable=self.format_var, value="xlsx")
+        self.xlsx_radio.pack(side=tk.LEFT, padx=(6, 0))
         self.diag_var = tk.BooleanVar(value=False)
         tk.Checkbutton(fmtrow, text="โหมดวินิจฉัย (dry-run — ไม่เขียนไฟล์)", variable=self.diag_var).pack(
             side=tk.LEFT, padx=(18, 0)
@@ -267,8 +262,19 @@ class App:
     def pick_output_dir(self):
         current = self.out_dir_var.get().strip()
         kwargs = {"title": "เลือกโฟลเดอร์ปลายทาง"}
+        initial = ""
         if current and os.path.isdir(current):
-            kwargs["initialdir"] = current
+            initial = current
+        else:
+            saved = load_config().get("output_dir")
+            if isinstance(saved, str) and saved.strip() and os.path.isdir(saved.strip()):
+                initial = saved.strip()
+            else:
+                downloads = get_downloads_dir()
+                if downloads and os.path.isdir(downloads):
+                    initial = downloads
+        if initial:
+            kwargs["initialdir"] = initial
         folder = filedialog.askdirectory(**kwargs)
         if folder:
             if folder != current:
@@ -285,8 +291,14 @@ class App:
         out_dir = self.out_dir_var.get().strip()
         fmt = self.format_var.get()
         if not diag_mode:
-            if not out_dir or not os.path.isdir(out_dir):
-                messagebox.showwarning("ไม่พบโฟลเดอร์", f"ไม่พบโฟลเดอร์ปลายทาง:\n{out_dir or '(ว่าง)'}")
+            if not out_dir:
+                messagebox.showwarning(
+                    "ยังไม่ได้เลือกโฟลเดอร์ปลายทาง",
+                    "กรุณากดปุ่ม ... เพื่อเลือกโฟลเดอร์ปลายทางก่อน",
+                )
+                return
+            if not os.path.isdir(out_dir):
+                messagebox.showwarning("ไม่พบโฟลเดอร์", f"ไม่พบโฟลเดอร์ปลายทาง:\n{out_dir}")
                 return
             if fmt not in VALID_FORMATS:
                 messagebox.showwarning("ยังไม่ได้เลือกรูปแบบ", "กรุณาเลือก CSV หรือ XLSX ก่อน")

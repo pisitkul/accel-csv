@@ -13,7 +13,7 @@ description: Use when changing code, tests, or docs in the accel-csv repository 
 | --- | --- |
 | `src/trb_converter/parser.py` | pdfplumber อ่าน word แล้ว parse ตามพิกัด x — ดู skill `pdf-transfer-parser` ก่อนแก้ |
 | `src/trb_converter/model.py` | รวมผลหลายไฟล์, dedup, สร้าง matrix, เขียน csv/xlsx |
-| `src/trb_converter/gui.py` | tkinter GUI (จำไฟล์ล่าสุดใน `gui_config.json`, default output = Downloads) |
+| `src/trb_converter/gui.py` | tkinter GUI (จำไฟล์ล่าสุดใน `gui_config.json`, โฟลเดอร์ปลายทางต้องให้ผู้ใช้เลือกเอง; `Downloads` เป็นเพียง initialdir สำรองของ dialog และโฟลเดอร์ล่าสุดใน config มาก่อน) |
 | `tests/` | conftest มี helper `word(x0, text, top)` สำหรับสร้าง word dict ปลอม |
 
 ## Invariants ที่ห้ามพัง

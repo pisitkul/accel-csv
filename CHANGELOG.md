@@ -25,6 +25,7 @@ First release — converts stock-transfer PDFs (`TRB*.pdf`) into a SKU × Serial
 - Renamed **accel-csv → TRB Converter**; GUI title shows version *(เปลี่ยนชื่อ + แสดง version)*
 - **Python 3.12+** required (installer doesn't need Python) *(Python 3.12+)*
 - `src/` layout; version derived dynamically from `__version__`
+- **GUI output folder and format require explicit choice** — destination folder starts empty and must be chosen via `...`; no default format (choose CSV or XLSX explicitly); the last-used folder is remembered only as the dialog starting point *(ต้องเลือกโฟลเดอร์ปลายทางและรูปแบบเอง ไม่มีค่าเริ่มต้น)*
 - Removed old CLI and long-list output — use GUI/Python API *(ถอด CLI ใช้ GUI/API แทน)*
 
 ### Fixed

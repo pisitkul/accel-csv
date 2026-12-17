@@ -105,12 +105,15 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 หรือรันตรง: `python -m trb_converter.gui` (หรือ `trb-converter-gui` หลัง `pip install -e .`)
 
 - **โฟลเดอร์ปลายทาง**: ช่องพาธเป็น read-only เปลี่ยนได้ผ่านปุ่ม `...` (dialog) เท่านั้น
-  ครั้งแรกเริ่มที่ `Downloads` และจำโฟลเดอร์ล่าสุดไว้ (`output_dir`) ถ้าโฟลเดอร์ว่างหรือ
-  ไม่มีอยู่จริงตอน generate จะแจ้งเตือนและไม่เริ่มทำงาน
+  ทุกครั้งที่เปิดแอปช่องจะว่าง ต้องกด `...` เลือกโฟลเดอร์ปลายทางก่อน generate
+  dialog จะเริ่มที่โฟลเดอร์ล่าสุดที่บันทึกไว้ (`output_dir`) ถ้าไม่มีหรือใช้ไม่ได้จะเริ่มที่
+  `Downloads` (ถ้าไม่มีก็ไม่กำหนดโฟลเดอร์เริ่มต้น) และจำโฟลเดอร์ล่าสุดไว้ (`output_dir`)
+  ถ้าช่องว่างหรือไม่มีอยู่จริงตอน generate จะแจ้งเตือนและไม่เริ่มทำงาน
 - **version**: ชื่อหน้าต่างแสดง `PDF -> SKU x Serial CSV / XLSX v<version>` โดยดึงจาก
   `__version__` ของแพ็กเกจ
 - **รูปแบบผลลัพธ์**: ต้องเลือก **CSV หรือ XLSX อย่างใดอย่างหนึ่ง** (radio) ก่อน generate
-  ค่าเริ่มต้นใช้ค่าที่บันทึกไว้ (`format`) ถ้ายังไม่เคยเลือกต้องเลือกเอง ถ้ายังไม่เลือกจะแจ้งเตือน
+  ไม่มีค่าเริ่มต้น: ถ้า config ยังไม่มี `format` ที่ใช้ได้ ปุ่มทั้งสองจะแสดงเป็นยังไม่เลือกชัดเจน
+  ถ้ามีค่าที่บันทึกไว้ (`format`) จะเลือกให้ในครั้งถัดไป ถ้ายังไม่เลือกจะแจ้งเตือน
   และไม่เริ่มทำงาน — เขียนเฉพาะนามสกุลที่เลือกเท่านั้น
 - **ชื่อไฟล์**: ใช้เลข `Request_No.` (`TRB` 15 หลัก) จากเนื้อ PDF
   - ทุกไฟล์มีเลข TRB เดียวกัน (รวม multipart) -> `<TRB>.<ext>`
@@ -125,8 +128,10 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
   `trb-converter/gui_config.json` — Windows `%APPDATA%\trb-converter\gui_config.json`,
   macOS `~/Library/Application Support/trb-converter/gui_config.json`,
   Linux `$XDG_CONFIG_HOME/trb-converter/gui_config.json` (หรือ `~/.config/trb-converter/gui_config.json`)
-  โฟลเดอร์จะถูกสร้างอัตโนมัติเมื่อบันทึกครั้งแรก บันทึก `output_dir`, `format` (`"csv"` | `"xlsx"`);
-  config เก่าที่มีคีย์ `output`/`xlsx`/`long` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าเริ่มต้น
+  โฟลเดอร์จะถูกสร้างอัตโนมัติเมื่อบันทึกครั้งแรก บันทึก `output_dir` (ใช้เป็นโฟลเดอร์เริ่มต้นของ
+  dialog เท่านั้น ไม่ prefill ในช่อง), `format` (`"csv"` | `"xlsx"`); config เก่าที่มีคีย์
+  `output`/`xlsx`/`long` จะถูกอ่านโดยไม่ crash และ fallback เป็นค่าว่าง (ไม่มีค่าเริ่มต้น) —
+  ถ้ามี `output_dir` เดิมที่ใช้ได้จะใช้เป็นโฟลเดอร์เริ่มต้นของ dialog เท่านั้น
   (คีย์ `long` เดิมจะถูกลบทิ้งเมื่อบันทึก config ครั้งถัดไป)
   ถ้ายังไม่มีไฟล์ที่ตำแหน่งใหม่ จะลองอ่าน config เดิมของ `accel-csv` ก่อน
   (Windows `%APPDATA%\accel-csv\gui_config.json`) แล้วจึงอ่าน `gui_config.json` เก่าที่อยู่ข้าง `gui.py`

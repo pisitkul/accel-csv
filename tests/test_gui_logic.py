@@ -96,7 +96,7 @@ def test_config_loads_without_long_and_ignores_stale_long_key(tmp_path, monkeypa
     monkeypatch.setattr(gui, "CONFIG_PATH", str(cfg))
 
     loaded = gui.load_config()
-    assert gui.config_output_dir(loaded) == str(tmp_path)
+    assert loaded["output_dir"] == str(tmp_path)
     assert gui.config_format(loaded) == "csv"
 
 
@@ -199,10 +199,9 @@ def test_legacy_config_with_old_keys_falls_back_without_crashing(tmp_path, monke
     monkeypatch.setattr(gui, "CONFIG_PATH", str(tmp_path / "new" / "gui_config.json"))
     monkeypatch.setattr(gui, "PREVIOUS_CONFIG_PATH", str(tmp_path / "previous-nope.json"))
     monkeypatch.setattr(gui, "LEGACY_CONFIG_PATH", str(legacy))
-    monkeypatch.setattr(gui, "get_downloads_dir", lambda: r"C:\Downloads")
 
     loaded = gui.load_config()
-    assert gui.config_output_dir(loaded) == r"C:\Downloads"
+    assert loaded == {"output": r"C:\old\out.csv", "xlsx": 1}
     assert gui.config_format(loaded) == ""
 
 
@@ -230,16 +229,13 @@ def test_scan_empty_folder(tmp_path):
     assert gui.scan_pdf_files(str(tmp_path)) == []
 
 
-def test_config_helpers_read_new_keys(tmp_path):
-    cfg = {"output_dir": str(tmp_path), "format": "csv", "long": 1}
-    assert gui.config_output_dir(cfg) == str(tmp_path)
+def test_config_format_reads_new_key():
+    cfg = {"output_dir": "/tmp/out", "format": "csv", "long": 1}
     assert gui.config_format(cfg) == "csv"
 
 
-def test_config_helpers_ignore_old_keys(monkeypatch):
-    monkeypatch.setattr(gui, "get_downloads_dir", lambda: r"C:\Downloads")
+def test_config_format_ignores_old_keys():
     cfg = {"xlsx": 1, "output": r"C:\old\out.csv", "long": "bad"}
-    assert gui.config_output_dir(cfg) == r"C:\Downloads"
     assert gui.config_format(cfg) == ""
 
 
