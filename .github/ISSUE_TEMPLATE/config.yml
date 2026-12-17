@@ -1,0 +1,12 @@
+# See also: https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository#configuring-the-template-chooser
+
+# เปิด blank issue ไว้สำหรับงานประเภท chore / ci / test ที่ไม่เข้าฟอร์มไหน
+blank_issues_enabled: true
+
+contact_links:
+  - name: วิธีใช้งานและโครงสร้างโปรเจกต์
+    url: https://github.com/pisitkul/accel-csv/blob/main/README.md
+    about: อ่าน README ก่อนเปิด issue — มีวิธีใช้ GUI และวิธีรันเทสต์
+  - name: Workflow การพัฒนา (branch / commit / PR)
+    url: https://github.com/pisitkul/accel-csv/blob/development/CONTRIBUTING.md
+    about: อ่านก่อนเริ่มแก้โค้ด เพื่อให้ตรงกับ branching และ gate ที่ใช้ร่วมกัน

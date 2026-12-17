@@ -1,18 +1,45 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "accel-csv"
-version = "0.1.0"
-description = "Convert stock-transfer PDFs (ใบโอนสินค้า) into a SKU x Serial CSV matrix for automation"
-requires-python = ">=3.9"
+name = "trb-converter"
+dynamic = ["version"]
+description = "TRB Converter: convert stock-transfer PDFs (ใบโอนสินค้า) into a SKU x Serial CSV matrix for automation"
+requires-python = ">=3.12"
 license = { text = "MIT" }
+dependencies = [
+    "pdfplumber==0.11.9",
+    "openpyxl==3.1.5",
+    "platformdirs==4.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff==0.17.7",
+    "pytest==8.4.2",
+    "pytest-cov==7.1.0",
+    "pytest-html==4.2.0",
+]
+
+[project.scripts]
+trb-converter-gui = "trb_converter.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "trb_converter.__version__" }
 
 [tool.ruff]
 line-length = 120
-target-version = "py39"
+target-version = "py312"
 exclude = ["tests/fixtures"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "F", "I", "RUF", "B", "C4", "SIM", "PERF", "PT", "UP", "ARG"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-ra"

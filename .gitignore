@@ -1,9 +1,13 @@
 gui_config.json
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
 .pytest_cache/
 reports/
 tests/fixtures/*.pdf
+tests/fixtures_extra/*.pdf
 accel_*.csv
 .coverage
 .ruff_cache/

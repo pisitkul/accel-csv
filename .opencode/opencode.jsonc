@@ -1,0 +1,19 @@
+{
+  // Project-level OpenCode V2 config — overrides global (~/.config/opencode).
+  // Skills in .opencode/skills/ are auto-discovered; no "skills" entry needed.
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["CONTRIBUTING.md", "tests/fixtures/README.md"],
+  // Scope: this repository only. Last matching rule wins, so these override
+  // the global "ask" rules for the paths and commands used in daily work.
+  "permissions": [
+    { "action": "external_directory", "resource": "~/AppData/Local/Temp/opencode/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/Downloads/*", "effect": "allow" },
+
+    { "action": "shell", "resource": "git push --force*", "effect": "deny" },
+    { "action": "shell", "resource": "git push -f*", "effect": "deny" },
+    { "action": "shell", "resource": "git push *+*", "effect": "deny" },
+    { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
+    { "action": "shell", "resource": "git clean -*", "effect": "deny" },
+    { "action": "shell", "resource": "gh pr merge*", "effect": "ask" }
+  ]
+}
