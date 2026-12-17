@@ -91,6 +91,54 @@ def _install_fake_parse(monkeypatch, fileset=None, warnings=None):
     return calls
 
 
+def _install_fake_diagnose(monkeypatch, report=None, error=None):
+    calls = []
+
+    def fake_diagnose_many(paths, progress=None):
+        calls.append(list(paths))
+        if error is not None:
+            raise error
+        if progress is not None:
+            progress(len(paths), len(paths), False)
+        if report is not None:
+            return report
+        empty = {"count": 0, "in_range": 0, "x0_min": None, "x0_max": None, "samples": []}
+        diagnostic = {
+            "file": "fake.pdf",
+            "pages": [
+                {
+                    "page": 1,
+                    "word_count": 10,
+                    "scanned": False,
+                    "categories": {
+                        "product_code": dict(empty),
+                        "serial_marker": dict(empty),
+                        "serial_token": dict(empty),
+                    },
+                    "products": 1,
+                    "serials": 2,
+                    "warnings": [],
+                }
+            ],
+            "products": 1,
+            "serials": 2,
+            "warnings": [],
+        }
+        return {
+            "diagnostics": [diagnostic],
+            "files_ok": len(paths),
+            "files_failed": 0,
+            "pages": 1,
+            "products": 1,
+            "serials": 2,
+            "warnings": ["fake.pdf: warn"],
+            "errors": [("bad.pdf", "ไฟล์เสียหรืออ่านไม่ได้")],
+        }
+
+    monkeypatch.setattr(gui, "diagnose_many", fake_diagnose_many)
+    return calls
+
+
 def _run_generate(root, instance, timeout_ms=5_000):
     done = {}
     pump_id = None
@@ -413,6 +461,57 @@ def test_generate_bad_output_dir_warns_and_does_not_parse(tmp_path, app, monkeyp
     assert warnings
     assert parse_calls == []
     assert instance.busy is False
+
+
+def test_generate_diagnostic_mode_skips_validation_writes_and_config(tmp_path, app, monkeypatch):
+    root, instance = app
+    diag_calls = _install_fake_diagnose(monkeypatch)
+    parse_calls = _install_fake_parse(monkeypatch)
+
+    def fail_extract(_path):
+        raise AssertionError("diagnostic mode must not extract TRB")
+
+    monkeypatch.setattr(gui, "extract_trb", fail_extract)
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    instance.set_files(["fake.pdf"])
+    instance.diag_var.set(True)
+    instance.out_dir_var.set(str(tmp_path / "missing"))
+    instance.format_var.set("")
+
+    _run_generate(root, instance)
+
+    assert diag_calls == [["fake.pdf"]]
+    assert parse_calls == []
+    assert warnings == []
+    assert instance.status.cget("text") == "วินิจฉัยเสร็จสิ้น"
+    assert str(instance.go_btn.cget("state")) == "normal"
+    assert getattr(instance, "_last_output", None) is None
+    assert not (tmp_path / "missing").exists()
+    log = instance.log.get("1.0", "end")
+    assert "โหมดวินิจฉัย (dry-run) — ไม่เขียนไฟล์" in log
+    assert "  DIAG สรุป: ไฟล์ทั้งหมด 1 (สำเร็จ 1, ล้มเหลว 0), หน้า 1, products 1, serials 2, warnings 1, errors 1" in log
+    assert "  DIAG fake.pdf: หน้า 1:" in log
+    assert "  WARN fake.pdf: warn" in log
+    assert "  ERR bad.pdf: ไฟล์เสียหรืออ่านไม่ได้" in log
+    saved = json.loads(Path(gui.CONFIG_PATH).read_text(encoding="utf-8"))
+    assert saved == {}
+
+
+def test_generate_diagnostic_mode_worker_error_shows_error_state(app, monkeypatch):
+    root, instance = app
+    _install_fake_diagnose(monkeypatch, error=RuntimeError("diag boom"))
+    parse_calls = _install_fake_parse(monkeypatch)
+    instance.set_files(["fake.pdf"])
+    instance.diag_var.set(True)
+
+    _run_generate(root, instance)
+
+    assert parse_calls == []
+    assert instance.status.cget("text") == "เกิดข้อผิดพลาด"
+    assert str(instance.go_btn.cget("state")) == "normal"
+    assert getattr(instance, "_last_output", None) is None
+    assert "diag boom" in instance.log.get("1.0", "end")
 
 
 def test_generate_csv_only_and_saves_config(tmp_path, app, monkeypatch):

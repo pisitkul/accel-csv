@@ -25,6 +25,7 @@ SERIAL_LINE_TOLERANCE = 20.0
 HEADER_PRODUCT_X0_MIN, HEADER_PRODUCT_X0_MAX = 50.0, 70.0
 HEADER_CODE_X0_MIN, HEADER_CODE_X0_MAX = 85.0, 115.0
 HEADER_LINE_TOLERANCE = 3.0
+DIAG_MAX_SAMPLES = 5
 
 
 def _is_table_header(items):
@@ -180,6 +181,121 @@ def parse_page_words(words, state=None, page_no=None):
     return result, warnings
 
 
+def _candidate_stats(candidates):
+    """Summarize a list of (text, x0, in_range) candidates."""
+    stats = {
+        "count": len(candidates),
+        "in_range": sum(1 for _text, _x0, in_range in candidates if in_range),
+        "x0_min": None,
+        "x0_max": None,
+        "samples": [],
+    }
+    if not candidates:
+        return stats
+    xs = [round(float(x0), 1) for _text, x0, _in_range in candidates]
+    stats["x0_min"] = min(xs)
+    stats["x0_max"] = max(xs)
+    # Show out-of-range candidates first so layout shifts are easy to spot.
+    prioritized = [item for item in candidates if not item[2]] + [item for item in candidates if item[2]]
+    stats["samples"] = [
+        {"text": text, "x0": round(float(x0), 1), "in_range": bool(in_range)}
+        for text, x0, in_range in prioritized[:DIAG_MAX_SAMPLES]
+    ]
+    return stats
+
+
+def diagnose_page_words(words, state=None):
+    """Return layout candidate statistics for one page of words.
+
+    This is read-only: it does not parse the page into products/serials.
+    ``state`` may be shared across pages so serial lines continuing onto the
+    next page are still included in the page statistics.
+    """
+    lines = {}
+    for w in words:
+        key = round(w["top"], 1)
+        lines.setdefault(key, []).append((w["x0"], w["text"]))
+
+    code_candidates = []
+    marker_candidates = []
+    token_candidates = []
+    in_serial_block = bool(state.get("collecting", False)) if state is not None else False
+    last_serial_top = None
+
+    for top, items in sorted(lines.items()):
+        items.sort(key=lambda it: it[0])
+        texts = [text for _x0, text in items]
+        if "Product" in texts and "Code" in texts:
+            continue
+
+        has_code = False
+        marker_any = False
+        for x0, text in items:
+            if CODE_RE.match(text):
+                has_code = True
+                code_candidates.append((text, x0, CODE_X0_MIN <= x0 <= CODE_X0_MAX))
+            if text.strip(" :") == "Serial":
+                marker_any = True
+                marker_candidates.append((text, x0, SERIAL_MARKER_X0_MIN <= x0 <= SERIAL_MARKER_X0_MAX))
+
+        if has_code:
+            in_serial_block = False
+            last_serial_top = None
+            continue
+
+        if marker_any:
+            in_serial_block = True
+        elif in_serial_block and last_serial_top is not None and top - last_serial_top > SERIAL_LINE_TOLERANCE:
+            in_serial_block = False
+
+        if not in_serial_block:
+            continue
+
+        line_tokens = []
+        for x0, text in items:
+            if text.strip(" :") == "Serial":
+                continue
+            clean = _clean_token(text)
+            if TOK_RE.match(clean) and len(clean) >= MIN_SERIAL_LEN:
+                line_tokens.append((clean, x0, x0 >= SERIAL_X0_MIN))
+
+        if marker_any or line_tokens:
+            last_serial_top = top
+        else:
+            in_serial_block = False
+            continue
+        token_candidates.extend(line_tokens)
+
+    if state is not None:
+        state["collecting"] = in_serial_block
+
+    return {
+        "word_count": len(words),
+        "scanned": len(words) == 0,
+        "categories": {
+            "product_code": _candidate_stats(code_candidates),
+            "serial_marker": _candidate_stats(marker_candidates),
+            "serial_token": _candidate_stats(token_candidates),
+        },
+    }
+
+
+def _finalize_parse(result, warnings, state):
+    """Deduplicate serials and append post-parse SKU/Ship warnings."""
+    for product in result:
+        result[product] = _dedup_keep_order(result[product])
+
+    ship_counts = state.get("ship_counts", {})
+    for product, serials in result.items():
+        ship = ship_counts.get(product)
+        if not serials:
+            warnings.append(f"SKU {product}: ไม่พบ serial")
+        if ship is not None and len(serials) != ship:
+            diff = ship - len(serials)
+            direction = f"ขาด {diff}" if diff > 0 else f"เกิน {-diff}"
+            warnings.append(f"SKU {product}: จำนวน serial {len(serials)} ไม่ตรงกับ Ship {ship} ({direction})")
+
+
 def parse_pdf(path):
     """Parse a whole PDF (all pages) into {product_code: [serial, ...]}.
 
@@ -198,18 +314,88 @@ def parse_pdf(path):
             for product, serials in page_result.items():
                 result.setdefault(product, []).extend(serials)
 
-    for product in result:
-        result[product] = _dedup_keep_order(result[product])
-
-    ship_counts = state.get("ship_counts", {})
-    for product, serials in result.items():
-        ship = ship_counts.get(product)
-        if not serials:
-            warnings.append(f"SKU {product}: ไม่พบ serial")
-        if ship is not None and len(serials) != ship:
-            diff = ship - len(serials)
-            direction = f"ขาด {diff}" if diff > 0 else f"เกิน {-diff}"
-            warnings.append(f"SKU {product}: จำนวน serial {len(serials)} ไม่ตรงกับ Ship {ship} ({direction})")
+    _finalize_parse(result, warnings, state)
 
     name = os.path.basename(path)
     return result, [f"{name}: {warning}" for warning in warnings]
+
+
+def diagnose_pdf(path):
+    """Diagnose one PDF without writing output or changing parse results.
+
+    Returns a structured dict with per-page candidate statistics plus file
+    summary counts (products, serials, warnings).
+    """
+    import pdfplumber
+
+    result = OrderedDict()
+    warnings = []
+    state = {}
+    diag_state = {}
+    pages = []
+    with pdfplumber.open(path) as pdf:
+        for page_no, page in enumerate(pdf.pages, 1):
+            words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
+            page_result, page_warnings = parse_page_words(words, state, page_no=page_no)
+            warnings.extend(page_warnings)
+            for product, serials in page_result.items():
+                result.setdefault(product, []).extend(serials)
+
+            page_diag = diagnose_page_words(words, diag_state)
+            page_diag["page"] = page_no
+            page_diag["products"] = len(page_result)
+            page_diag["serials"] = sum(len(serials) for serials in page_result.values())
+            page_diag["warnings"] = list(page_warnings)
+            pages.append(page_diag)
+
+    _finalize_parse(result, warnings, state)
+
+    name = os.path.basename(path)
+    return {
+        "file": name,
+        "pages": pages,
+        "products": len(result),
+        "serials": sum(len(serials) for serials in result.values()),
+        "warnings": [f"{name}: {warning}" for warning in warnings],
+    }
+
+
+def _format_category_line(filename, page_no, label, stats):
+    prefix = f"DIAG {filename}: หน้า {page_no}: {label}: "
+    if stats["count"] == 0:
+        return prefix + "ไม่พบ"
+    line = f"{prefix}พบ {stats['count']} (ในช่วง {stats['in_range']}) x0 {stats['x0_min']:.1f}-{stats['x0_max']:.1f}"
+    samples = ", ".join(
+        f"{sample['text']}@{sample['x0']:.1f}" + ("" if sample["in_range"] else " [นอกช่วง]")
+        for sample in stats["samples"]
+    )
+    return f"{line} ตัวอย่าง: {samples}"
+
+
+def format_diagnostic(diagnostic):
+    """Format a diagnose_pdf() dict as Thai DIAG lines."""
+    filename = diagnostic.get("file", "")
+    pages = diagnostic.get("pages", [])
+    lines = []
+    for page in pages:
+        page_no = page.get("page", "?")
+        if page.get("scanned"):
+            lines.append(f"DIAG {filename}: หน้า {page_no}: ไม่พบข้อความใน PDF (อาจเป็นไฟล์สแกน)")
+            continue
+        lines.append(
+            f"DIAG {filename}: หน้า {page_no}: ข้อความ {page.get('word_count', 0)} คำ, "
+            f"products {page.get('products', 0)}, serials {page.get('serials', 0)}"
+        )
+        categories = page.get("categories", {})
+        for key, label in (
+            ("product_code", "Product Code"),
+            ("serial_marker", "Serial marker"),
+            ("serial_token", "serial token"),
+        ):
+            stats = categories.get(key) or _candidate_stats([])
+            lines.append(_format_category_line(filename, page_no, label, stats))
+    lines.append(
+        f"DIAG {filename}: สรุปไฟล์: {len(pages)} หน้า, products {diagnostic.get('products', 0)}, "
+        f"serials {diagnostic.get('serials', 0)}, warnings {len(diagnostic.get('warnings', []))}"
+    )
+    return lines

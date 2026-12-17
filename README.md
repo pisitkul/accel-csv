@@ -120,6 +120,32 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
     — ถ้าอ่านค่า Ship ไม่ได้หรือไม่มีค่าจะข้ามการตรวจข้อนี้
   - token ในคอลัมน์ serial ที่ถูกตัดเพราะสั้นกว่า 4 ตัวหรือมีอักขระที่ไม่ใช่ `A-Z a-z 0-9 -`
     (ระบุหน้า, SKU และ token ดิบ)
+- **โหมดวินิจฉัย (dry-run)**: ติ๊กช่อง "โหมดวินิจฉัย (dry-run — ไม่เขียนไฟล์)" ใน GUI
+  แล้วกด "สร้างไฟล์" ได้โดยไม่ต้องเลือกโฟลเดอร์ปลายทางหรือรูปแบบผลลัพธ์
+  ระบบจะ **ไม่เขียนไฟล์และไม่บันทึก config** แต่แสดงผลวินิจฉัยแยกจาก `ERR` เป็นบรรทัด `DIAG ...`:
+  - รายหน้า: จำนวนคำ, products/serials ที่ parse ได้, จำนวน candidate ของ
+    Product Code / Serial marker / serial token พร้อมช่วง x0 (min-max) และตัวอย่างสูงสุด 5 รายการ
+    (`[นอกช่วง]` หมายถึง x0 อยู่นอกช่วงที่ parser รับ)
+  - หน้าไม่มีข้อความ (อาจเป็นไฟล์สแกน):
+    `DIAG <ไฟล์>: หน้า N: ไม่พบข้อความใน PDF (อาจเป็นไฟล์สแกน)`
+  - สรุปต่อไฟล์และสรุปทั้ง batch (ไฟล์สำเร็จ/ล้มเหลว, หน้า, products, serials, warnings, errors)
+  - ไฟล์ที่ preflight ไม่ผ่านหรือไฟล์เสียยังแสดงเป็น `ERR` และข้ามโดยไม่หยุดทั้ง batch;
+    ไฟล์ที่ parse ได้ 0 รายการยังมี `DIAG` ของหน้าให้ดูว่าพิกัดหรือข้อความตรงไหนผิด
+  - การ parse ปกติ (ไม่ได้ติ๊กโหมดวินิจฉัย) ไม่เปลี่ยนผลลัพธ์หรือ warning เดิม
+
+### Python API (โหมดวินิจฉัย)
+```python
+from trb_converter.model import diagnose_many, format_diagnostic_report
+
+report = diagnose_many([r"a.pdf", r"b.pdf"])
+print("\n".join(format_diagnostic_report(report)))
+```
+- `diagnose_many(paths, progress=None)` ไม่เขียนไฟล์; คืน report ที่มี
+  `diagnostics`, `files_ok`, `files_failed`, `pages`, `products`, `serials`, `warnings`, `errors`
+- `trb_converter.parser.diagnose_pdf(path)` คืน dict ต่อไฟล์ (มี `pages`, `products`, `serials`, `warnings`)
+  และ `diagnose_page_words(words, state=None)` คืนสถิติ candidate ต่อหน้า
+- `diagnose_many` ใช้ preflight/การแยกไฟล์เสียแบบเดียวกับ `parse_many` และรายงาน `errors`
+  เป็น `(ชื่อไฟล์, ข้อความ)` เหมือนเดิม; ไฟล์ที่อ่านได้ 0 รายการยังถูกเก็บ diagnostic ไว้ให้ดู
 
 ## เทส
 ไฟล์ PDF จริงที่ใช้เทสต์ **ไม่ได้อยู่ใน repo** — เป็นเอกสารของบริษัท จึงถูก gitignore
@@ -140,7 +166,7 @@ python scripts\smoke_test_gui.py --timeout 45 -- dist\TRBConverter\TRBConverter.
 ผลคือ: เทสต์ที่ต้องอ่าน PDF จริง (golden, baseline รายไฟล์, batch รวมทั้งชุด, GUI
 end-to-end) จะ **skip อัตโนมัติ** เมื่อยังไม่มีไฟล์เลย ถ้ามีไฟล์แล้วเทสต์จะรัน — แต่ต้อง
 **ครบ 31 ไฟล์จึงจะผ่าน** (ขาดไฟล์ไหน เทสต์ของไฟล์นั้นกับยอดรวมจะ fail)
-บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~193 เทสต์) ที่ไม่ได้อ่าน PDF
+บน GitHub CI จึงเห็นเป็น skipped ไม่ใช่ fail ส่วนเทสต์อื่น (~206 เทสต์) ที่ไม่ได้อ่าน PDF
 จะรันทุกเครื่อง (ยกเว้นชุด GUI ถ้าเครื่องไม่มี display/Tcl)
 
 วิธีเตรียมไฟล์ให้ครบ + ตาราง baseline ของชุดอ้างอิง (products/serials รายไฟล์)
@@ -149,12 +175,12 @@ end-to-end) จะ **skip อัตโนมัติ** เมื่อยัง
 ```
 python -m pytest -q
 ```
-- ไม่มี PDF: 193 passed / 37 skipped — มี core 31 ไฟล์: 229 passed / 1 skipped
-  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 230 passed
+- ไม่มี PDF: 206 passed / 37 skipped — มี core 31 ไฟล์: 242 passed / 1 skipped
+  — ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus: 243 passed
   (เครื่องที่ไม่มี display/Tcl จะ skip เทสต์ GUI เพิ่ม)
 - ตัวเลข baseline ทั้งชุดอยู่ใน `tests/fixtures/README.md` ที่เดียว (รวมกติกาการคัดไฟล์เข้า core
   และ extended corpus)
-- เทสต์ unit (layout คำสังเคราะห์), fuzz, writer/gui/model
+- เทสต์ unit (layout คำสังเคราะห์ รวม shifted layout / หน้าเปล่า / scanned / mixed batch ของโหมดวินิจฉัย), fuzz, writer/gui/model
 - CI รัน 2 job: `test` (ติดตั้ง `requirements.txt` ตามปกติ) และ `without-openpyxl`
   (ถอน `openpyxl` แล้วรัน suite ทั้งชุด — เทสต์ที่ต้องใช้ openpyxl จะ skip
   ส่วน `test_write_xlsx_without_openpyxl` ยังรันและยืนยันข้อความ error)
@@ -165,6 +191,8 @@ python -m pytest -q
   (สถานะผิดพลาด, ปุ่มกลับมาใช้ได้, `_last_output` ไม่ถูกตั้ง), progress ต่อไฟล์,
   เลือกไฟล์/โฟลเดอร์ผ่าน dialog (เลือก + ยกเลิก), กัน generate ซ้ำขณะ busy,
   edge case ของ `pick_output_dir`/`build_base_name`/`resolve_output_paths`/`_refresh_list`,
+  โหมดวินิจฉัย (ข้าม validation ของโฟลเดอร์/รูปแบบ, ไม่เขียนไฟล์/ไม่บันทึก config, แสดง `DIAG`/`WARN`/`ERR`,
+  ไม่ตั้ง `_last_output`, error path ของ worker),
   และเรียก main()/รันโมดูลเป็น `__main__` ยืนยันเปิดได้ไม่ crash — ถ้าเครื่องไม่มี display/Tcl จะ skip ทั้งไฟล์อัตโนมัติ
 
 ## คุณภาพโค้ด + รายงานเทสต์
@@ -187,17 +215,17 @@ python -m pytest --junitxml=reports\junit.xml --cov=trb_converter.parser --cov=t
 
 ### Coverage baseline (วัดเมื่อ 2026-12-17, Python 3.12.10, pytest 8.4.2, pytest-cov 7.1.0, coverage.py 7.18.0 ที่ pip resolve ได้ในวันนั้น)
 
-ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 193 passed / 37 skipped) —
+ค่าที่วัดบนเครื่องที่ **ไม่มี PDF fixture** (เงื่อนไขเดียวกับ CI: 206 passed / 37 skipped) —
 coverage ครอบเฉพาะ `trb_converter.parser` + `trb_converter.model` แบบ branch:
 
 | module | Stmts | Miss | Branch | BrPart | Cover |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `model.py` | 150 | 4 | 44 | 1 | 97% |
-| `parser.py` | 152 | 0 | 86 | 0 | 100% |
-| **TOTAL** | **302** | **4** | **130** | **1** | **99%** |
+| `model.py` | 185 | 4 | 54 | 1 | 98% |
+| `parser.py` | 260 | 0 | 130 | 0 | 100% |
+| **TOTAL** | **445** | **4** | **184** | **1** | **99%** |
 
-ถ้ามี PDF fixture ครบ 31 ไฟล์ (229 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
-(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 230 passed)
+ถ้ามี PDF fixture ครบ 31 ไฟล์ (242 passed / 1 skipped) เทสต์ integration จะรันเพิ่ม
+(ตั้ง `RUN_EXTENDED_FIXTURES=1` และมี extended corpus จะเพิ่มอีก 1 เทสต์เป็น 243 passed)
 
 - **ยังไม่ตั้ง `fail_under`** — เพราะเทสต์ที่ต้องใช้ PDF จะ skip เมื่อไม่มีไฟล์ ทำให้ coverage
   ต่ำกว่าเครื่องที่มีไฟล์จริง (parser ขาดลูปอ่าน PDF) การตั้งเกณฑ์จึงต้องรอให้มี PDF ครบ 31 ไฟล์
