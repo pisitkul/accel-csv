@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from platformdirs import user_config_dir
 
+from . import __version__
 from .model import (
     build_matrix,
     diagnose_many,
@@ -57,6 +58,7 @@ def apply_window_icon(root, icon_path=None):
 
 
 VALID_FORMATS = ("csv", "xlsx")
+WINDOW_TITLE = f"PDF -> SKU x Serial CSV / XLSX v{__version__}"
 
 
 def load_config():
@@ -168,7 +170,7 @@ def resolve_output_paths(output_dir, base_name, fmt, exists=None):
 class App:
     def __init__(self, root):
         self.root = root
-        root.title("PDF -> SKU x Serial CSV / XLSX")
+        root.title(WINDOW_TITLE)
         root.geometry("720x600")
         apply_window_icon(root)
 
