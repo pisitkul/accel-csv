@@ -438,7 +438,7 @@ def test_diagnose_page_words_empty_page_is_scanned():
 
 def test_diagnose_page_words_closes_serial_block():
     words = serial_line(112, [(86, ":S0001")])
-    words += [word(86, "S0002", 150)]
+    words += [word(86, "XYZ", 150), word(86, "S0002", 162)]
     diag = diagnose_page_words(words)
     assert diag["categories"]["serial_token"]["count"] == 1
 
@@ -446,6 +446,30 @@ def test_diagnose_page_words_closes_serial_block():
     diag = diagnose_page_words(words)
     assert diag["categories"]["serial_marker"]["count"] == 1
     assert diag["categories"]["serial_token"]["count"] == 0
+
+
+def test_diagnose_page_words_keeps_serial_block_across_vertical_gap():
+    words = serial_line(112, [(86, ":S0001")])
+    words += [word(86, "S0002", 200)]
+    diag = diagnose_page_words(words)
+    stats = diag["categories"]["serial_token"]
+    assert stats["count"] == 2
+    assert [sample["text"] for sample in stats["samples"]] == ["S0001", "S0002"]
+
+
+def test_diagnose_page_words_skips_repeated_header_with_tolerance():
+    state = {}
+    page1 = anchor_row(780, 1, "CO6-011514", ship=2) + serial_line(792, [(86, ":SPF64Q8WL")])
+    diag1 = diagnose_page_words(page1, state)
+    assert diag1["categories"]["serial_token"]["count"] == 1
+    assert state == {"collecting": True}
+
+    page2 = [*table_header(60), word(86, "SPF64Q8AU", 100)]
+    diag2 = diagnose_page_words(page2, state)
+    stats = diag2["categories"]["serial_token"]
+    assert stats["count"] == 1
+    assert [sample["text"] for sample in stats["samples"]] == ["SPF64Q8AU"]
+    assert state == {"collecting": True}
 
 
 def test_diagnose_page_words_carries_serial_block_across_pages():

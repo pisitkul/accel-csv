@@ -220,12 +220,14 @@ def diagnose_page_words(words, state=None):
     marker_candidates = []
     token_candidates = []
     in_serial_block = bool(state.get("collecting", False)) if state is not None else False
-    last_serial_top = None
+    header_top = None
 
     for top, items in sorted(lines.items()):
         items.sort(key=lambda it: it[0])
-        texts = [text for _x0, text in items]
-        if "Product" in texts and "Code" in texts:
+        if _is_table_header(items):
+            header_top = top
+            continue
+        if header_top is not None and top - header_top <= HEADER_LINE_TOLERANCE:
             continue
 
         has_code = False
@@ -240,14 +242,10 @@ def diagnose_page_words(words, state=None):
 
         if has_code:
             in_serial_block = False
-            last_serial_top = None
             continue
 
         if marker_any:
             in_serial_block = True
-        elif in_serial_block and last_serial_top is not None and top - last_serial_top > SERIAL_LINE_TOLERANCE:
-            in_serial_block = False
-
         if not in_serial_block:
             continue
 
@@ -260,11 +258,9 @@ def diagnose_page_words(words, state=None):
                 line_tokens.append((clean, x0, x0 >= SERIAL_X0_MIN))
 
         if marker_any or line_tokens:
-            last_serial_top = top
+            token_candidates.extend(line_tokens)
         else:
             in_serial_block = False
-            continue
-        token_candidates.extend(line_tokens)
 
     if state is not None:
         state["collecting"] = in_serial_block
